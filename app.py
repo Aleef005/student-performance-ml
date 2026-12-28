@@ -3,6 +3,7 @@ Student Academic Performance Prediction Using Machine Learning
 Complete Interactive Streamlit Application
 """
 
+import hashlib
 import os
 import sys
 from pathlib import Path
@@ -16,6 +17,7 @@ if str(ROOT_DIR) not in sys.path:
 import streamlit as st
 import pandas as pd
 import numpy as np
+import plotly.express as px
 
 # Internal module imports
 from src.config import (
@@ -37,6 +39,10 @@ from src.config import (
 )
 from src.data_loader import (
     load_data,
+    load_uploaded_csv,
+    is_student_schema_compatible,
+    get_missing_student_columns,
+    get_generic_overview,
     get_dataset_overview,
     get_column_details,
     get_descriptive_stats,
@@ -97,24 +103,20 @@ st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 def get_cached_dataset():
     return load_data()
 
+@st.cache_data(show_spinner="Reading uploaded CSV file...")
+def get_cached_uploaded_csv(file_bytes: bytes):
+    return load_uploaded_csv(file_bytes)
+
 @st.cache_resource(show_spinner="Training Machine Learning Models for Experiment A (Early Prediction)...")
-def get_cached_experiment_a(_df: pd.DataFrame):
+def get_cached_experiment_a(_df: pd.DataFrame, dataset_id: str):
     return train_and_evaluate_experiment(_df, experiment="A", test_size=0.20, random_state=42)
 
 @st.cache_resource(show_spinner="Training Machine Learning Models for Experiment B (Grade-Based Prediction)...")
-def get_cached_experiment_b(_df: pd.DataFrame):
+def get_cached_experiment_b(_df: pd.DataFrame, dataset_id: str):
     return train_and_evaluate_experiment(_df, experiment="B", test_size=0.20, random_state=42)
 
-# Load dataset
-try:
-    df = get_cached_dataset()
-    overview_stats = get_dataset_overview(df)
-except Exception as e:
-    st.error(f"Error loading dataset: {e}")
-    st.stop()
-
 # -----------------------------------------------------------------------------
-# Sidebar Navigation
+# Sidebar Navigation & CSV Upload
 # -----------------------------------------------------------------------------
 st.sidebar.image(
     "https://img.icons8.com/fluency/96/graduation-cap.png",
@@ -122,6 +124,43 @@ st.sidebar.image(
 )
 st.sidebar.title("Student ML System")
 st.sidebar.caption("Undergraduate CSE Academic Project")
+
+uploaded_file = st.sidebar.file_uploader(
+    "Upload CSV dataset",
+    type=["csv"],
+    key="custom_csv_uploader",
+    help="Upload any CSV file (auto-detects ',' or ';' delimiter). Use the 33-column student-mat.csv schema for full ML training & prediction, or any CSV for exploration, EDA, and outlier analysis."
+)
+
+# Resolve active dataset (uploaded CSV or built-in UCI student-mat.csv)
+active_filename = "student-mat.csv"
+detected_sep = ";"
+is_custom_upload = False
+try:
+    if uploaded_file is not None:
+        raw_bytes = uploaded_file.getvalue()
+        df, detected_sep = get_cached_uploaded_csv(raw_bytes)
+        active_filename = uploaded_file.name
+        dataset_id = hashlib.md5(raw_bytes).hexdigest()[:12]
+        is_custom_upload = True
+    else:
+        df = get_cached_dataset()
+        dataset_id = "default_student_mat"
+except Exception as e:
+    st.sidebar.error(f"Could not read CSV: {e}")
+    df = get_cached_dataset()
+    dataset_id = "default_student_mat"
+
+is_student_compatible = is_student_schema_compatible(df)
+missing_student_cols = get_missing_student_columns(df) if not is_student_compatible else []
+overview_stats = get_dataset_overview(df) if is_student_compatible else None
+generic_stats = get_generic_overview(df)
+
+if is_custom_upload:
+    if is_student_compatible:
+        st.sidebar.success(f"Loaded `{active_filename}` (compatible student schema)")
+    else:
+        st.sidebar.info(f"Loaded `{active_filename}` (custom CSV mode)")
 
 navigation_selection = st.sidebar.radio(
     "Navigation Menu",
@@ -134,142 +173,190 @@ navigation_selection = st.sidebar.radio(
         "6. 🌟 Feature Importance Analysis",
         "7. 🎯 Student Grade Prediction Simulator",
         "8. 📉 Actual vs Predicted Diagnostics",
-        "9. 📚 Project Information & Viva Guide",
     ],
     index=0
 )
 
 st.sidebar.divider()
-st.sidebar.markdown(
-    """
-    **Dataset Information:**
-    - Source: UCI Machine Learning Repository
-    - Total Students: **395**
-    - Total Attributes: **33**
-    - Target: **G3** (0–20 Math Grade)
-    """
-)
+sep_label = {";": "semicolon (`;`)", ",": "comma (`,`)", "\t": "tab", "|": "pipe (`|`)"}.get(detected_sep, f"`{detected_sep}`")
+if is_student_compatible:
+    st.sidebar.markdown(
+        f"""
+        **Active Dataset:** `{active_filename}`
+        - Rows: **{len(df)}** | Columns: **{len(df.columns)}**
+        - Delimiter: {sep_label}
+        - Target: **G3** (0–20 Math Grade)
+        """
+    )
+else:
+    st.sidebar.markdown(
+        f"""
+        **Active Dataset:** `{active_filename}`
+        - Mode: **Custom CSV Explorer**
+        - Rows: **{len(df)}** | Columns: **{len(df.columns)}**
+        - Delimiter: {sep_label}
+        """
+    )
+
+def render_schema_required_notice(section_title: str):
+    st.warning(
+        f"**{section_title}** requires the 33-column `student-mat.csv` schema (including `G3`). "
+        f"The uploaded file `{active_filename}` is missing **{len(missing_student_cols)}** expected column(s).",
+        title="Custom CSV uploaded — student ML schema required"
+    )
+    with st.expander("View missing expected columns"):
+        st.write(", ".join(f"`{c}`" for c in missing_student_cols))
+    st.info(
+        "You can still explore, filter, chart, check missing values, and inspect IQR outliers for this CSV in "
+        "**1. Dashboard Overview**, **2. Dataset Explorer**, **3. EDA**, and **4. Data Preprocessing Pipeline**. "
+        "Remove the uploaded file in the sidebar (`×`) to return to the built-in `student-mat.csv` dataset."
+    )
 
 # -----------------------------------------------------------------------------
 # Section 1: Dashboard Overview
 # -----------------------------------------------------------------------------
 if navigation_selection.startswith("1."):
     st.title("🎓 Student Academic Performance Prediction Using Machine Learning")
-    st.markdown(
-        """
-        Welcome to the **Student Academic Performance Prediction System**, an end-to-end interactive 
-        machine learning platform developed for analyzing student academic behaviors, discovering statistical 
-        patterns, training multiple regression algorithms, and predicting final mathematics examination grades (**G3**).
-        """
-    )
-
-    st.markdown("### 📌 Key Dataset Metrics")
-    kpi_col1, kpi_col2, kpi_col3, kpi_col4, kpi_col5, kpi_col6 = st.columns(6)
-
-    with kpi_col1:
-        st.markdown(
-            f"""
-            <div class="metric-card">
-                <div class="metric-title">Total Students</div>
-                <div class="metric-value">{overview_stats['total_students']}</div>
-                <div class="metric-subtitle">Secondary school records</div>
-            </div>
-            """, unsafe_allow_html=True
-        )
-
-    with kpi_col2:
-        st.markdown(
-            f"""
-            <div class="metric-card">
-                <div class="metric-title">Features</div>
-                <div class="metric-value">{overview_stats['total_features']}</div>
-                <div class="metric-subtitle">Demographic, social, academic</div>
-            </div>
-            """, unsafe_allow_html=True
-        )
-
-    with kpi_col3:
-        st.markdown(
-            f"""
-            <div class="metric-card">
-                <div class="metric-title">Missing Values</div>
-                <div class="metric-value">{overview_stats['missing_values']}</div>
-                <div class="metric-subtitle">100% complete dataset</div>
-            </div>
-            """, unsafe_allow_html=True
-        )
-
-    with kpi_col4:
-        st.markdown(
-            f"""
-            <div class="metric-card">
-                <div class="metric-title">Average Grade</div>
-                <div class="metric-value">{overview_stats['avg_final_grade']}</div>
-                <div class="metric-subtitle">Out of 20 points (Std: {overview_stats['std_final_grade']})</div>
-            </div>
-            """, unsafe_allow_html=True
-        )
-
-    with kpi_col5:
-        st.markdown(
-            f"""
-            <div class="metric-card">
-                <div class="metric-title">Pass Rate</div>
-                <div class="metric-value">{overview_stats['pass_rate']}%</div>
-                <div class="metric-subtitle">{overview_stats['pass_count']} students >= 10/20</div>
-            </div>
-            """, unsafe_allow_html=True
-        )
-
-    with kpi_col6:
-        st.markdown(
-            f"""
-            <div class="metric-card">
-                <div class="metric-title">Grade Range</div>
-                <div class="metric-value">{int(overview_stats['min_final_grade'])} – {int(overview_stats['max_final_grade'])}</div>
-                <div class="metric-subtitle">Min: 0 | Max: 20</div>
-            </div>
-            """, unsafe_allow_html=True
-        )
-
-    st.divider()
-
-    st.markdown("### 🎯 Project Objectives & Academic Context")
-    obj_col1, obj_col2 = st.columns([3, 2])
-
-    with obj_col1:
-        st.markdown(
-            """
-            In modern educational institutions, early identification of students at risk of underperformance 
-            allows teachers, academic counselors, and administrators to deliver timely, personalized pedagogical 
-            interventions. 
-
-            This research project tackles this challenge through two distinct experimental paradigms:
-            
-            1. **Experiment A (Early Academic Performance Prediction):** 
-               Predicts final mathematics achievement using only student demographic backgrounds, study habits, 
-               parental involvement, attendance, and lifestyle factors **before any midterm examinations are taken** 
-               (excluding G1 and G2).
-            2. **Experiment B (Grade-Based Performance Prediction):** 
-               Integrates first-period (G1) and second-period (G2) evaluation results to examine how continuous 
-               formative evaluations enhance end-of-term predictive accuracy.
-            """
-        )
-
-    with obj_col2:
+    if not is_student_compatible:
         st.info(
+            f"Viewing custom uploaded CSV **`{active_filename}`** "
+            f"({generic_stats['total_rows']} rows × {generic_stats['total_columns']} columns). "
+            "Overview, Dataset Explorer, custom EDA, and Preprocessing/IQR analysis are active. "
+            "Remove the uploaded file in the sidebar (`×`) to return to `student-mat.csv`.",
+            title="Custom CSV mode active"
+        )
+        g1, g2, g3, g4, g5, g6 = st.columns(6)
+        g1.metric("Total Rows", f"{generic_stats['total_rows']:,}")
+        g2.metric("Total Columns", generic_stats["total_columns"])
+        g3.metric("Missing Values", generic_stats["missing_values"])
+        g4.metric("Duplicates", generic_stats["duplicate_records"])
+        g5.metric("Numeric Cols", generic_stats["numeric_columns"])
+        g6.metric("Categorical Cols", generic_stats["categorical_columns"])
+        st.divider()
+        st.subheader("📋 Quick Preview (First 10 Rows)")
+        st.dataframe(df.head(10), width="stretch")
+        if generic_stats["numeric_col_names"]:
+            sel_col = st.selectbox("Preview distribution of a numeric column", generic_stats["numeric_col_names"])
+            fig_q = px.histogram(df, x=sel_col, title=f"Distribution of {sel_col}", color_discrete_sequence=["#2563EB"])
+            fig_q.update_layout(template="plotly_white")
+            st.plotly_chart(fig_q, width="stretch")
+    else:
+        st.markdown(
             """
-            **Academic Project Information**
-            - **Target Variable:** Final Mathematics Grade (`G3`), 0–20 point scale.
-            - **Passing Threshold:** 10.0 points (standard Portuguese grading system).
-            - **Zero-Grade Anomaly:** 38 students (9.6%) scored 0, representing non-attendance or course withdrawal.
-            - **Evaluation Metrics:** MAE, RMSE, and R² Score.
+            Welcome to the **Student Academic Performance Prediction System**, an end-to-end interactive 
+            machine learning platform developed for analyzing student academic behaviors, discovering statistical 
+            patterns, training multiple regression algorithms, and predicting final mathematics examination grades (**G3**).
             """
         )
 
-    st.subheader("📈 Quick Distribution of Final Grades (G3)")
-    fig_overview = plot_final_grade_distribution(df)
-    st.plotly_chart(fig_overview, width="stretch")
+        st.markdown("### 📌 Key Dataset Metrics")
+        kpi_col1, kpi_col2, kpi_col3, kpi_col4, kpi_col5, kpi_col6 = st.columns(6)
+
+        with kpi_col1:
+            st.markdown(
+                f"""
+                <div class="metric-card">
+                    <div class="metric-title">Total Students</div>
+                    <div class="metric-value">{overview_stats['total_students']}</div>
+                    <div class="metric-subtitle">Active dataset records</div>
+                </div>
+                """, unsafe_allow_html=True
+            )
+
+        with kpi_col2:
+            st.markdown(
+                f"""
+                <div class="metric-card">
+                    <div class="metric-title">Features</div>
+                    <div class="metric-value">{overview_stats['total_features']}</div>
+                    <div class="metric-subtitle">Demographic, social, academic</div>
+                </div>
+                """, unsafe_allow_html=True
+            )
+
+        with kpi_col3:
+            st.markdown(
+                f"""
+                <div class="metric-card">
+                    <div class="metric-title">Missing Values</div>
+                    <div class="metric-value">{overview_stats['missing_values']}</div>
+                    <div class="metric-subtitle">{'100% complete dataset' if overview_stats['missing_values'] == 0 else 'Contains missing values'}</div>
+                </div>
+                """, unsafe_allow_html=True
+            )
+
+        with kpi_col4:
+            st.markdown(
+                f"""
+                <div class="metric-card">
+                    <div class="metric-title">Average Grade</div>
+                    <div class="metric-value">{overview_stats['avg_final_grade']}</div>
+                    <div class="metric-subtitle">Out of 20 points (Std: {overview_stats['std_final_grade']})</div>
+                </div>
+                """, unsafe_allow_html=True
+            )
+
+        with kpi_col5:
+            st.markdown(
+                f"""
+                <div class="metric-card">
+                    <div class="metric-title">Pass Rate</div>
+                    <div class="metric-value">{overview_stats['pass_rate']}%</div>
+                    <div class="metric-subtitle">{overview_stats['pass_count']} students >= 10/20</div>
+                </div>
+                """, unsafe_allow_html=True
+            )
+
+        with kpi_col6:
+            st.markdown(
+                f"""
+                <div class="metric-card">
+                    <div class="metric-title">Grade Range</div>
+                    <div class="metric-value">{int(overview_stats['min_final_grade'])} – {int(overview_stats['max_final_grade'])}</div>
+                    <div class="metric-subtitle">Min: 0 | Max: 20</div>
+                </div>
+                """, unsafe_allow_html=True
+            )
+
+        st.divider()
+
+        st.markdown("### 🎯 Project Objectives & Academic Context")
+        obj_col1, obj_col2 = st.columns([3, 2])
+
+        with obj_col1:
+            st.markdown(
+                """
+                In modern educational institutions, early identification of students at risk of underperformance 
+                allows teachers, academic counselors, and administrators to deliver timely, personalized pedagogical 
+                interventions. 
+
+                This research project tackles this challenge through two distinct experimental paradigms:
+                
+                1. **Experiment A (Early Academic Performance Prediction):** 
+                   Predicts final mathematics achievement using only student demographic backgrounds, study habits, 
+                   parental involvement, attendance, and lifestyle factors **before any midterm examinations are taken** 
+                   (excluding G1 and G2).
+                2. **Experiment B (Grade-Based Performance Prediction):** 
+                   Integrates first-period (G1) and second-period (G2) evaluation results to examine how continuous 
+                   formative evaluations enhance end-of-term predictive accuracy.
+                """
+            )
+
+        with obj_col2:
+            st.info(
+                f"""
+                **Academic Project Information**
+                - **Active File:** `{active_filename}`
+                - **Target Variable:** Final Mathematics Grade (`G3`), 0–20 point scale.
+                - **Passing Threshold:** 10.0 points (standard Portuguese grading system).
+                - **Zero-Grade Anomaly:** {overview_stats['zero_grade_count']} students ({overview_stats['zero_grade_rate']}%) scored 0.
+                - **Evaluation Metrics:** MAE, RMSE, and R² Score.
+                """
+            )
+
+        st.subheader("📈 Quick Distribution of Final Grades (G3)")
+        fig_overview = plot_final_grade_distribution(df)
+        st.plotly_chart(fig_overview, width="stretch")
 
 # -----------------------------------------------------------------------------
 # Section 2: Dataset Explorer
@@ -292,25 +379,37 @@ elif navigation_selection.startswith("2."):
     ])
 
     with tab_data:
-        st.subheader("Filter and Search Students")
-        f_col1, f_col2, f_col3, f_col4 = st.columns(4)
-        with f_col1:
-            sel_school = st.multiselect("Filter School", options=["GP", "MS"], default=["GP", "MS"])
-        with f_col2:
-            sel_sex = st.multiselect("Filter Sex", options=["F", "M"], default=["F", "M"])
-        with f_col3:
-            sel_age = st.slider("Filter Age Range", min_value=15, max_value=22, value=(15, 22))
-        with f_col4:
-            sel_grade = st.slider("Filter Final Grade (G3)", min_value=0, max_value=20, value=(0, 20))
+        st.subheader("Filter and Search Records")
+        if is_student_compatible:
+            f_col1, f_col2, f_col3, f_col4 = st.columns(4)
+            school_opts = sorted(df["school"].dropna().unique().tolist())
+            sex_opts = sorted(df["sex"].dropna().unique().tolist())
+            age_min, age_max = int(df["age"].min()), int(df["age"].max())
+            g3_min, g3_max = int(df["G3"].min()), int(df["G3"].max())
+            with f_col1:
+                sel_school = st.multiselect("Filter School", options=school_opts, default=school_opts)
+            with f_col2:
+                sel_sex = st.multiselect("Filter Sex", options=sex_opts, default=sex_opts)
+            with f_col3:
+                sel_age = st.slider("Filter Age Range", min_value=age_min, max_value=max(age_min + 1, age_max), value=(age_min, age_max))
+            with f_col4:
+                sel_grade = st.slider("Filter Final Grade (G3)", min_value=g3_min, max_value=max(g3_min + 1, g3_max), value=(g3_min, g3_max))
 
-        filtered_df = df[
-            (df["school"].isin(sel_school)) &
-            (df["sex"].isin(sel_sex)) &
-            (df["age"].between(sel_age[0], sel_age[1])) &
-            (df["G3"].between(sel_grade[0], sel_grade[1]))
-        ]
+            filtered_df = df[
+                (df["school"].isin(sel_school)) &
+                (df["sex"].isin(sel_sex)) &
+                (df["age"].between(sel_age[0], sel_age[1])) &
+                (df["G3"].between(sel_grade[0], sel_grade[1]))
+            ]
+        else:
+            search_text = st.text_input("Search across all columns", placeholder="Type any value to filter rows...")
+            if search_text.strip():
+                mask = df.astype(str).apply(lambda col: col.str.contains(search_text.strip(), case=False, na=False)).any(axis=1)
+                filtered_df = df[mask]
+            else:
+                filtered_df = df
 
-        st.caption(f"Showing **{len(filtered_df)}** of **{len(df)}** student records.")
+        st.caption(f"Showing **{len(filtered_df)}** of **{len(df)}** records.")
 
         view_mode = st.radio("View Mode", ["Full Filtered Table", "First 5 Records (Head)", "Last 5 Records (Tail)"], horizontal=True)
         if view_mode == "First 5 Records (Head)":
@@ -321,34 +420,38 @@ elif navigation_selection.startswith("2."):
             st.dataframe(filtered_df, width="stretch")
 
         # Download dataset option
-        csv_data = df.to_csv(sep=";", index=False).encode("utf-8")
+        csv_data = df.to_csv(sep=detected_sep, index=False).encode("utf-8")
         st.download_button(
-            label="📥 Download student-mat.csv (Original Semicolon Delimited)",
+            label=f"📥 Download {active_filename}",
             data=csv_data,
-            file_name="student-mat.csv",
+            file_name=active_filename,
             mime="text/csv"
         )
 
     with tab_dictionary:
-        st.subheader("All 33 Features Recognized and Categorized")
-        st.markdown(
-            "Every single feature is listed below with its formal categorization, data type, "
-            "distinct values, and simple English meaning:"
-        )
+        if is_student_compatible:
+            st.subheader("All 33 Features Recognized and Categorized")
+            st.markdown(
+                "Every single feature is listed below with its formal categorization, data type, "
+                "distinct values, and simple English meaning:"
+            )
+        else:
+            st.subheader(f"Column Summary for `{active_filename}` ({len(df.columns)} columns)")
         col_summary_df = get_column_details(df)
         st.dataframe(col_summary_df, width="stretch", height=500)
 
-        # Categorized breakdown cards
-        for group_name, cols in FEATURE_GROUPS.items():
-            with st.expander(f"📁 Group: {group_name} ({len(cols)} features)"):
-                for c in cols:
-                    meta = FEATURE_METADATA.get(c, {})
-                    st.markdown(f"- **`{c}`** ({meta.get('type', 'N/A')}): {meta.get('description', '')}")
+        if is_student_compatible:
+            for group_name, cols in FEATURE_GROUPS.items():
+                with st.expander(f"📁 Group: {group_name} ({len(cols)} features)"):
+                    for c in cols:
+                        meta = FEATURE_METADATA.get(c, {})
+                        st.markdown(f"- **`{c}`** ({meta.get('type', 'N/A')}): {meta.get('description', '')}")
 
     with tab_stats:
         st.subheader("Numerical Feature Descriptive Statistics")
         desc_df = get_descriptive_stats(df)
-        st.dataframe(desc_df.style.format("{:.2f}"), width="stretch")
+        num_format = "{:.2f}" if not df.select_dtypes(include="number").empty else None
+        st.dataframe(desc_df.style.format(num_format) if num_format else desc_df, width="stretch")
 
     with tab_quality:
         st.subheader("Data Cleaning & Quality Diagnostics")
@@ -370,22 +473,74 @@ elif navigation_selection.startswith("2."):
             else:
                 st.warning(f"Detected {dup_count} duplicate rows.")
 
-        st.markdown("#### 3. Zero-Grade Anomaly")
-        st.markdown(
-            """
-            In Portuguese secondary schools, students who drop out, fail to attend the examination, 
-            or receive disciplinary disqualification are assigned a grade of **0**. 
-            In this dataset, **38 students (9.6%)** have `G3 = 0`. This creates a bi-modal or zero-inflated 
-            phenomenon that standard linear regressors naturally struggle with unless non-linear or ensemble 
-            models are employed.
-            """
-        )
+        if is_student_compatible:
+            st.markdown("#### 3. Zero-Grade Anomaly")
+            st.markdown(
+                f"""
+                In Portuguese secondary schools, students who drop out, fail to attend the examination, 
+                or receive disciplinary disqualification are assigned a grade of **0**. 
+                In this dataset, **{overview_stats['zero_grade_count']} students ({overview_stats['zero_grade_rate']}%)** have `G3 = 0`.
+                """
+            )
+        else:
+            st.markdown("#### 3. Missing Values by Column")
+            miss_df = pd.DataFrame({
+                "Column": df.columns,
+                "Missing Count": [int(df[c].isna().sum()) for c in df.columns],
+                "Missing %": [round(float(df[c].isna().mean() * 100), 2) for c in df.columns],
+            })
+            st.dataframe(miss_df, width="stretch")
 
 # -------------------------------------------------------------
 # Section 3: Exploratory Data Analysis (EDA)
 # -------------------------------------------------------------
 elif navigation_selection.startswith("3."):
     st.title("📊 Exploratory Data Analysis (EDA)")
+    if not is_student_compatible:
+        st.info(
+            f"Custom CSV **`{active_filename}`** loaded — use the interactive chart builder below to explore any columns.",
+            title="Custom CSV EDA mode"
+        )
+        num_cols = generic_stats["numeric_col_names"]
+        all_cols = list(df.columns)
+        chart_type = st.selectbox(
+            "Chart type",
+            ["Histogram", "Scatter Plot", "Box Plot", "Correlation Heatmap"]
+        )
+        if chart_type == "Histogram":
+            x_col = st.selectbox("Select column", all_cols)
+            fig = px.histogram(df, x=x_col, title=f"Distribution of {x_col}", color_discrete_sequence=["#2563EB"])
+            fig.update_layout(template="plotly_white")
+            st.plotly_chart(fig, width="stretch")
+        elif chart_type == "Scatter Plot":
+            if len(num_cols) < 2:
+                st.warning("At least two numeric columns are needed for a scatter plot.")
+            else:
+                c1, c2 = st.columns(2)
+                x_col = c1.selectbox("X-axis", num_cols, index=0)
+                y_col = c2.selectbox("Y-axis", num_cols, index=1)
+                fig = px.scatter(df, x=x_col, y=y_col, title=f"{x_col} vs {y_col}", color_discrete_sequence=["#2563EB"])
+                fig.update_layout(template="plotly_white")
+                st.plotly_chart(fig, width="stretch")
+        elif chart_type == "Box Plot":
+            if not num_cols:
+                st.warning("At least one numeric column is needed for a box plot.")
+            else:
+                c1, c2 = st.columns(2)
+                y_col = c1.selectbox("Numeric column (Y)", num_cols)
+                x_col = c2.selectbox("Group by (optional)", ["(None)"] + all_cols)
+                fig = px.box(df, x=None if x_col == "(None)" else x_col, y=y_col, title=f"Box Plot of {y_col}")
+                fig.update_layout(template="plotly_white")
+                st.plotly_chart(fig, width="stretch")
+        else:
+            if len(num_cols) < 2:
+                st.warning("At least two numeric columns are needed for a correlation heatmap.")
+            else:
+                corr = df[num_cols].corr().round(2)
+                fig = px.imshow(corr, text_auto=True, aspect="auto", title="Correlation Heatmap", color_continuous_scale="RdBu_r", zmin=-1, zmax=1)
+                fig.update_layout(template="plotly_white")
+                st.plotly_chart(fig, width="stretch")
+        st.stop()
     st.markdown(
         """
         Interactive visualizations exploring behavioral, demographic, and academic patterns 
@@ -582,6 +737,41 @@ elif navigation_selection.startswith("3."):
 # -------------------------------------------------------------
 elif navigation_selection.startswith("4."):
     st.title("⚙️ Data Preprocessing Pipeline")
+    if not is_student_compatible:
+        st.info(
+            f"Showing automated data-quality & outlier profiling for custom CSV **`{active_filename}`**.",
+            title="Custom CSV preprocessing mode"
+        )
+        m_df = pd.DataFrame({
+            "Column": df.columns,
+            "Data Type": [str(t) for t in df.dtypes],
+            "Missing Count": [int(df[c].isna().sum()) for c in df.columns],
+            "Missing %": [round(float(df[c].isna().mean() * 100), 2) for c in df.columns],
+            "Unique Values": [int(df[c].nunique(dropna=True)) for c in df.columns],
+        })
+        st.subheader("1. Missing Values & Column Types")
+        st.dataframe(m_df, width="stretch")
+        st.caption(f"Duplicate rows detected: **{generic_stats['duplicate_records']}**")
+
+        num_cols = generic_stats["numeric_col_names"]
+        st.subheader("2. Outlier Investigation (IQR Method)")
+        if num_cols:
+            iqr_summary = detect_outliers_iqr(df, cols=num_cols)
+            iqr_rows = [{
+                "Feature": col,
+                "Q1 (25th)": v["Q1"],
+                "Q3 (75th)": v["Q3"],
+                "IQR": v["IQR"],
+                "Lower Bound": v["lower_bound"],
+                "Upper Bound": v["upper_bound"],
+                "Outlier Count": v["outlier_count"],
+                "Outlier %": f"{v['outlier_percentage']}%",
+                "Sample Outlier Values": str(v["outlier_values"][:5]),
+            } for col, v in iqr_summary.items()]
+            st.dataframe(pd.DataFrame(iqr_rows), width="stretch")
+        else:
+            st.info("No numeric columns detected for IQR outlier calculation.")
+        st.stop()
     st.markdown(
         """
         A robust machine learning pipeline requires rigorous data preprocessing to ensure valid statistical 
@@ -689,6 +879,9 @@ elif navigation_selection.startswith("4."):
 # -------------------------------------------------------------
 elif navigation_selection.startswith("5."):
     st.title("🤖 Model Training & Comparison")
+    if not is_student_compatible:
+        render_schema_required_notice("Model Training & Comparison")
+        st.stop()
     st.markdown(
         """
         Train and evaluate all **6 Machine Learning Regression Algorithms** plus a baseline mean predictor 
@@ -707,7 +900,7 @@ elif navigation_selection.startswith("5."):
     is_exp_a = "Experiment A" in exp_choice
 
     with st.spinner("Retrieving model results..."):
-        exp_data = get_cached_experiment_a(df) if is_exp_a else get_cached_experiment_b(df)
+        exp_data = get_cached_experiment_a(df, dataset_id) if is_exp_a else get_cached_experiment_b(df, dataset_id)
         df_comparison = get_comparison_dataframe(exp_data)
 
     st.markdown("### 📊 Performance Comparison Table")
@@ -783,6 +976,9 @@ elif navigation_selection.startswith("5."):
 # -------------------------------------------------------------
 elif navigation_selection.startswith("6."):
     st.title("🌟 Feature Importance Analysis")
+    if not is_student_compatible:
+        render_schema_required_notice("Feature Importance Analysis")
+        st.stop()
     st.markdown(
         """
         Understand which student attributes provide the highest predictive signal in the trained models.
@@ -820,7 +1016,7 @@ elif navigation_selection.startswith("6."):
 
     is_exp_a = "Experiment A" in fi_exp
     exp_key = "A" if is_exp_a else "B"
-    exp_data = get_cached_experiment_a(df) if is_exp_a else get_cached_experiment_b(df)
+    exp_data = get_cached_experiment_a(df, dataset_id) if is_exp_a else get_cached_experiment_b(df, dataset_id)
     pipeline = exp_data["fitted_pipelines"].get(fi_model)
 
     if pipeline is not None:
@@ -856,6 +1052,9 @@ elif navigation_selection.startswith("6."):
 # -------------------------------------------------------------
 elif navigation_selection.startswith("7."):
     st.title("🎯 Student Grade Prediction Simulator")
+    if not is_student_compatible:
+        render_schema_required_notice("Student Grade Prediction Simulator")
+        st.stop()
     st.markdown(
         """
         Interactive tool for academic advisors, educators, and students. 
@@ -882,7 +1081,7 @@ elif navigation_selection.startswith("7."):
     ]
     chosen_model_name = st.selectbox("Choose Machine Learning Algorithm:", model_list)
 
-    exp_data = get_cached_experiment_a(df) if is_exp_a else get_cached_experiment_b(df)
+    exp_data = get_cached_experiment_a(df, dataset_id) if is_exp_a else get_cached_experiment_b(df, dataset_id)
     fitted_pipe = exp_data["fitted_pipelines"][chosen_model_name]
     model_mae = exp_data["results"][chosen_model_name]["MAE"]
 
@@ -1088,6 +1287,9 @@ elif navigation_selection.startswith("7."):
 # -------------------------------------------------------------
 elif navigation_selection.startswith("8."):
     st.title("📉 Actual vs Predicted Diagnostics")
+    if not is_student_compatible:
+        render_schema_required_notice("Actual vs Predicted Diagnostics")
+        st.stop()
     st.markdown(
         """
         Evaluate model prediction accuracy and inspect residual error distributions across test students.
@@ -1110,7 +1312,7 @@ elif navigation_selection.startswith("8."):
     ]
     diag_model = st.selectbox("Choose Model for Residual Analysis:", model_options)
 
-    exp_data = get_cached_experiment_a(df) if is_exp_a else get_cached_experiment_b(df)
+    exp_data = get_cached_experiment_a(df, dataset_id) if is_exp_a else get_cached_experiment_b(df, dataset_id)
     m_info = exp_data["results"][diag_model]
     y_test = exp_data["y_test"]
     y_test_pred = m_info["y_test_pred"]
@@ -1149,125 +1351,6 @@ elif navigation_selection.startswith("8."):
           Because these students often had decent attendance or homework marks before abandoning the final exam, 
           pure regression models predict a score between 6 and 10, producing an error of +6 to +10 on those specific rows.
         - **Heteroscedasticity:** Residual spread is relatively uniform across passing grades, confirming good stability.
-        """
-    )
-
-# -------------------------------------------------------------
-# Section 9: Project Information & Academic Viva Guide
-# -------------------------------------------------------------
-elif navigation_selection.startswith("9."):
-    st.title("📚 Project Information & Academic Viva Guide")
-    st.markdown(
-        """
-        Comprehensive project documentation, mathematical formulations, and viva voce preparation 
-        tailored for undergraduate Computer Science & Engineering (CSE) academic evaluation.
-        """
-    )
-
-    st.markdown("### 🎓 Academic Project Overview")
-    st.markdown(
-        """
-        - **Project Title:** Student Academic Performance Prediction Using Machine Learning
-        - **Target Discipline:** CSE / Machine Learning & Data Mining Lab
-        - **Dataset Source:** UCI Machine Learning Repository (Cortez and Silva, 2008)
-        - **Course Subject:** Secondary School Mathematics
-        - **Target Variable:** Final Mathematics Grade (`G3`), 0–20 point scale
-        """
-    )
-
-    st.divider()
-
-    st.markdown("### 🔬 Experimental Framework")
-    st.markdown(
-        """
-        This project formalizes student performance prediction as a **supervised regression task** 
-        under two contrasting real-world educational paradigms:
-        
-        1. **Experiment A (Early Proactive Intervention):**
-           - **Input Features:** 30 features (Demographic, Family, Social, Study Habits, Absences).
-           - **Excluded Features:** `G1`, `G2`, `G3`.
-           - **Use Case:** Screen incoming students at the beginning of the semester to flag high-risk 
-             candidates before midterm tests take place.
-        
-        2. **Experiment B (Midterm Performance Tracking):**
-           - **Input Features:** 32 features (All attributes including `G1` and `G2`).
-           - **Excluded Feature:** `G3`.
-           - **Use Case:** Generate precise end-of-term grade forecasts once midterm examination results are recorded.
-        """
-    )
-
-    st.divider()
-
-    st.markdown("### 📐 Mathematical Formulation of Algorithms")
-    with st.expander("1. Ordinary Least Squares & Ridge Linear Regression"):
-        st.latex(r"\hat{y} = \beta_0 + \sum_{j=1}^{p} \beta_j X_j")
-        st.latex(r"\min_{\beta} \sum_{i=1}^{n} (y_i - \hat{y}_i)^2 + \lambda \sum_{j=1}^{p} \beta_j^2")
-        st.markdown("Linear models seek the optimal linear combination of weights that minimizes sum of squared residuals.")
-
-    with st.expander("2. Decision Tree & Random Forest Ensemble"):
-        st.latex(r"\text{MSE}(R_m) = \frac{1}{|R_m|} \sum_{i \in R_m} (y_i - \bar{y}_m)^2")
-        st.latex(r"\hat{y}_{\text{RF}} = \frac{1}{B} \sum_{b=1}^{B} T_b(X)")
-        st.markdown("Random Forests construct an ensemble of de-correlated decision trees using bootstrap aggregating (bagging) and random feature subsets.")
-
-    with st.expander("3. Gradient Boosting Regressor"):
-        st.latex(r"F_m(x) = F_{m-1}(x) + \gamma_m h_m(x)")
-        st.markdown("Sequentially builds shallow regression trees where each tree fits the negative gradient (pseudo-residuals) of the loss function.")
-
-    with st.expander("4. Support Vector Regression (SVR)"):
-        st.latex(r"\min_{w, b} \frac{1}{2} ||w||^2 + C \sum_{i=1}^{n} (\xi_i + \xi_i^*)")
-        st.markdown("Finds a hyperplane within an epsilon-insensitive tube (|y - f(x)| <= epsilon) using RBF kernel.")
-
-    with st.expander("5. K-Nearest Neighbors (KNN)"):
-        st.latex(r"d(x, x') = \sqrt{\sum_{j=1}^{p} (x_j - x'_j)^2}")
-        st.markdown("Predicts the target via distance-weighted average of the K closest training instances in standardized Euclidean space.")
-
-    st.divider()
-
-    st.markdown("### 🎤 CSE Undergraduate Viva Voce Q&A Guide")
-    viva_q1 = st.expander("Q1: Why did you split the project into Experiment A and Experiment B?")
-    viva_q1.markdown(
-        """
-        **Answer:** In educational data mining, predicting performance at the beginning of the academic semester 
-        (when no exam grades exist) is practically different from predicting after midterm examinations. 
-        Experiment A tests how much predictive power socio-demographics, study habits, and attendance have alone. 
-        Experiment B demonstrates how incorporating continuous assessments (G1 and G2) drastically improves accuracy (R² from ~0.20 to ~0.83).
-        """
-    )
-
-    viva_q2 = st.expander("Q2: How did you ensure data leakage was avoided during preprocessing?")
-    viva_q2.markdown(
-        """
-        **Answer:** We performed the train-test split (80/20) first. Then, all preprocessing transformers 
-        (`StandardScaler` and `OneHotEncoder`) were fitted strictly on `X_train`. When transforming `X_test`, 
-        we applied the pre-fitted parameters without recalculating means or standard deviations.
-        """
-    )
-
-    viva_q3 = st.expander("Q3: Why does Linear Regression or Gradient Boosting struggle on students with G3 = 0?")
-    viva_q3.markdown(
-        """
-        **Answer:** In Portuguese schools, a final grade of 0 usually indicates that a student dropped out or missed the 
-        final exam, rather than answering all questions incorrectly. Their previous coursework and attendance may have been 
-        average, creating an anomalous zero-inflation that continuous regression models naturally predict as a moderate grade (6–10).
-        """
-    )
-
-    viva_q4 = st.expander("Q4: Why does correlation not imply causation in student performance?")
-    viva_q4.markdown(
-        """
-        **Answer:** Correlation measures statistical association between variables. For example, high parental education 
-        correlates with higher student grades, but simply forcing a parent to earn a diploma will not instantaneously alter 
-        a student's mathematics capability without other confounding mechanisms (access to resources, study time, support).
-        """
-    )
-
-    st.divider()
-    st.markdown(
-        """
-        **Reference Citation:**
-        Cortez, P., & Silva, A. (2008). *Using Data Mining to Predict Secondary School Student Performance*. 
-        In Proceedings of the 5th Annual Future Business Technology Conference (FUBUTEC 2008), pp. 5-12, Porto, Portugal. 
-        EUROSIS, ISBN 978-9077381-39-7.
         """
     )
 
