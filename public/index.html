@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Academic Performance Prediction | ML Dashboard</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+</head>
+<body>
+  <!-- Mobile Top Bar -->
+  <div class="mobile-topbar">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span>🎓</span>
+      <strong>Student ML System</strong>
+    </div>
+    <button class="menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu">☰</button>
+  </div>
+
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-icon">🎓</div>
+        <div>
+          <h2>Student ML System</h2>
+          <span>CSE Undergraduate Project</span>
+        </div>
+      </div>
+
+      <nav class="nav-list" id="navList">
+        <button class="nav-btn active" data-section="overview">1. 🏠 Dashboard Overview</button>
+        <button class="nav-btn" data-section="explorer">2. 🔍 Dataset Explorer</button>
+        <button class="nav-btn" data-section="eda">3. 📊 Exploratory Data Analysis</button>
+        <button class="nav-btn" data-section="preprocessing">4. ⚙️ Data Preprocessing</button>
+        <button class="nav-btn" data-section="models">5. 🤖 Model Training &amp; Comparison</button>
+        <button class="nav-btn" data-section="importance">6. 🌟 Feature Importance</button>
+        <button class="nav-btn" data-section="predict">7. 🎯 Student Grade Prediction</button>
+        <button class="nav-btn" data-section="diagnostics">8. 📉 Actual vs Predicted</button>
+        <button class="nav-btn" data-section="about">9. 📚 Project Info &amp; Viva Guide</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <p><strong>Dataset:</strong> UCI <code>student-mat.csv</code></p>
+        <p>Records: <strong>395</strong> | Features: <strong>33</strong></p>
+        <p>Target: <strong>G3</strong> (0–20 Math Grade)</p>
+        <button class="theme-toggle" id="themeToggle">🌙 Switch to Dark Mode</button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <div id="globalError" class="callout callout-warn" style="display:none;"></div>
+
+      <!-- 1. Dashboard Overview -->
+      <section class="page-section active" id="sec-overview">
+        <div class="page-header">
+          <h1>🎓 Student Academic Performance Prediction Using Machine Learning</h1>
+          <p>Analyze authentic secondary school student data, discover statistical patterns, benchmark six regression models, and predict final mathematics grades (<strong>G3</strong>).</p>
+        </div>
+
+        <div class="kpi-grid" id="overviewKpis">
+          <div class="loading-state" style="grid-column:1/-1;">Loading dataset statistics…</div>
+        </div>
+
+        <div class="grid-2-wide">
+          <div class="card">
+            <h3>🎯 Project Objectives &amp; Academic Context</h3>
+            <p>Early identification of students at risk of underperformance allows educators and academic counselors to deliver timely, personalized support. This project investigates final mathematics grades (<strong>G3</strong>) under two distinct experimental settings:</p>
+            <ol>
+              <li><strong>Experiment A — Early Prediction (without G1 &amp; G2):</strong> Forecasts final grades using only student background, family support, study habits, attendance, and lifestyle factors before midterm exams occur.</li>
+              <li><strong>Experiment B — Grade-Based Prediction (with G1 &amp; G2):</strong> Adds first-period (G1) and second-period (G2) exam grades to evaluate how prior assessments improve prediction accuracy.</li>
+            </ol>
+          </div>
+          <div class="card">
+            <h3>📌 Key Dataset Facts</h3>
+            <div class="callout callout-info" style="margin-bottom:10px;">
+              <strong>Source:</strong> UCI Machine Learning Repository (Cortez &amp; Silva, 2008). Zero synthetic records used.
+            </div>
+            <ul style="padding-left:18px;margin:0;font-size:0.9rem;">
+              <li><strong>Target Variable:</strong> Final Mathematics Grade (<code>G3</code>), scale 0–20.</li>
+              <li><strong>Passing Threshold:</strong> 10.0 / 20.0 (Portuguese secondary system).</li>
+              <li><strong>Zero-Grade Anomaly:</strong> <span id="ovZeroText">38 students (9.6%)</span> scored 0 due to exam absence or course dropout.</li>
+              <li><strong>Evaluation Metrics:</strong> MAE, RMSE, and R² Score (with 5-fold cross-validation).</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>📈 Distribution of Final Mathematics Grades (G3)</h3>
+          <div id="overviewG3Plot" class="plot-box"></div>
+        </div>
+      </section>
+
+      <!-- 2. Dataset Explorer -->
+      <section class="page-section" id="sec-explorer">
+        <div class="page-header">
+          <h1>🔍 Dataset Explorer</h1>
+          <p>Inspect all 395 authentic records and all 33 columns from <code>student-mat.csv</code>.</p>
+        </div>
+
+        <div class="tabs" data-tab-group="explorer">
+          <button class="tab-btn active" data-tab="exp-table">📋 Interactive Data Table</button>
+          <button class="tab-btn" data-tab="exp-dict">📖 Feature Dictionary (33 Columns)</button>
+          <button class="tab-btn" data-tab="exp-stats">📊 Descriptive Statistics</button>
+          <button class="tab-btn" data-tab="exp-quality">🛡️ Data Quality &amp; Integrity</button>
+        </div>
+
+        <div class="tab-panel active" id="exp-table">
+          <div class="card">
+            <div class="grid-4" style="margin-bottom:14px;">
+              <div>
+                <label for="filterSearch">Search Any Column</label>
+                <input type="search" id="filterSearch" placeholder="e.g. teacher, GP, home..." />
+              </div>
+              <div>
+                <label for="filterSchool">School</label>
+                <select id="filterSchool">
+                  <option value="ALL">All Schools (GP &amp; MS)</option>
+                  <option value="GP">Gabriel Pereira (GP)</option>
+                  <option value="MS">Mousinho da Silveira (MS)</option>
+                </select>
+              </div>
+              <div>
+                <label for="filterSex">Sex</label>
+                <select id="filterSex">
+                  <option value="ALL">All (F &amp; M)</option>
+                  <option value="F">Female (F)</option>
+                  <option value="M">Male (M)</option>
+                </select>
+              </div>
+              <div>
+                <label for="filterView">View Mode</label>
+                <select id="filterView">
+                  <option value="ALL">All Filtered Records</option>
+                  <option value="HEAD">First 5 Records (Head)</option>
+                  <option value="TAIL">Last 5 Records (Tail)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid-2" style="margin-bottom:14px;">
+              <div>
+                <div class="slider-row"><span>Minimum G3 Grade</span><span class="slider-val" id="minG3Val">0</span></div>
+                <input type="range" id="filterMinG3" min="0" max="20" value="0" />
+              </div>
+              <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <span id="filterCount" style="font-size:0.86rem;color:var(--text-muted);"></span>
+                <a class="btn btn-primary" href="/api/dataset/download" download="student-mat.csv">📥 Download student-mat.csv</a>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table id="datasetTable">
+                <thead></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <p style="font-size:0.78rem;color:var(--text-muted);margin:8px 0 0;">Tip: Click any column header to sort ascending or descending.</p>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="exp-dict">
+          <div class="card">
+            <h3>All 33 Dataset Features</h3>
+            <div class="table-wrap" style="max-height:520px;">
+              <table id="dictTable">
+                <thead>
+                  <tr>
+                    <th>Column Name</th>
+                    <th>Group</th>
+                    <th>Data Type</th>
+                    <th>Unique Count</th>
+                    <th>Sample Values</th>
+                    <th>Description (Simple English)</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="groupCards"></div>
+        </div>
+
+        <div class="tab-panel" id="exp-stats">
+          <div class="card">
+            <h3>Descriptive Statistics (Numerical &amp; Ordinal Columns)</h3>
+            <div class="table-wrap">
+              <table id="descStatsTable">
+                <thead></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="exp-quality">
+          <div class="grid-3" id="qualityCards"></div>
+          <div class="card">
+            <h3>About the Zero-Grade Anomaly</h3>
+            <p>In the Portuguese secondary school system, students who drop out, miss the final exam, or are disqualified receive a final grade of <strong>0</strong>. In <code>student-mat.csv</code>, <strong>38 students (9.6%)</strong> have <code>G3 = 0</code>. This creates a zero-inflated distribution that pure regression models find harder to predict than continuous passing grades.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Exploratory Data Analysis -->
+      <section class="page-section" id="sec-eda">
+        <div class="page-header">
+          <h1>📊 Exploratory Data Analysis (EDA)</h1>
+          <p>Twelve interactive visualizations uncovering patterns in student academic performance.</p>
+        </div>
+
+        <div class="callout callout-warn">
+          <strong>⚠️ Important: Correlation Does Not Prove Causation.</strong><br />
+          These charts show statistical associations within this historical sample of 395 students. Changing a single factor does not guarantee a direct causal change in final mathematics grades.
+        </div>
+
+        <div class="card">
+          <div style="max-width:480px;margin-bottom:14px;">
+            <label for="edaSelect">Choose Visualization (1–12)</label>
+            <select id="edaSelect">
+              <option value="1">1. Final Grade Distribution (G3)</option>
+              <option value="2">2. Study Time vs Final Grade</option>
+              <option value="3">3. Absences vs Final Grade</option>
+              <option value="4">4. Previous Failures vs Final Grade</option>
+              <option value="5">5. Age vs Final Grade</option>
+              <option value="6">6. Family Education (Medu &amp; Fedu) vs Final Grade</option>
+              <option value="7">7. First-Period Grade (G1) vs Final Grade (G3)</option>
+              <option value="8">8. Second-Period Grade (G2) vs Final Grade (G3)</option>
+              <option value="9">9. Correlation Heatmap</option>
+              <option value="10">10. Gender-Wise Academic Performance</option>
+              <option value="11">11. Urban vs Rural Student Performance</option>
+              <option value="12">12. School-Wise Academic Performance</option>
+            </select>
+          </div>
+          <div id="edaPlot" class="plot-box-tall"></div>
+          <div id="edaExplanation" class="callout callout-info" style="margin-top:16px;margin-bottom:0;"></div>
+        </div>
+      </section>
+
+      <!-- 4. Data Preprocessing -->
+      <section class="page-section" id="sec-preprocessing">
+        <div class="page-header">
+          <h1>⚙️ Data Preprocessing Pipeline</h1>
+          <p>Proper feature encoding, scaling, outlier investigation, and strict prevention of data leakage.</p>
+        </div>
+
+        <div class="card">
+          <h3>Leak-Free Scikit-Learn Pipeline Flow</h3>
+          <div class="flow-steps">
+            <div class="flow-box"><strong>1. Raw CSV</strong>student-mat.csv<br />(395 × 33)</div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-box"><strong>2. Train / Test Split</strong>80% Train (316)<br />20% Test (79)</div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-box"><strong>3. Fit on Train Only</strong>Encoders + Scaler<br />fitted on X_train</div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-box"><strong>4. Transform Test</strong>Same params applied<br />without refitting</div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-box"><strong>5. Train &amp; Evaluate</strong>6 Regressors +<br />Mean Baseline</div>
+          </div>
+        </div>
+
+        <div class="grid-3" id="prepFeatureCards">
+          <div class="loading-state" style="grid-column:1/-1;">Loading preprocessing summary…</div>
+        </div>
+
+        <div class="card">
+          <h3>Outlier Investigation (IQR Method)</h3>
+          <p style="color:var(--text-muted);font-size:0.9rem;margin-top:0;">
+            Using <code>IQR = Q3 − Q1</code> with bounds <code>[Q1 − 1.5×IQR, Q3 + 1.5×IQR]</code>. Extreme absences and zero grades are retained because they represent genuine academic events rather than data-entry mistakes.
+          </p>
+          <div class="table-wrap">
+            <table id="outlierTable">
+              <thead>
+                <tr>
+                  <th>Feature</th>
+                  <th>Q1 (25th)</th>
+                  <th>Q3 (75th)</th>
+                  <th>IQR</th>
+                  <th>Lower Bound</th>
+                  <th>Upper Bound</th>
+                  <th>Outlier Count</th>
+                  <th>Outlier %</th>
+                  <th>Sample Outliers</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="callout callout-info">
+          <strong>Why integer codes are NOT treated blindly as continuous numbers:</strong><br />
+          Nominal columns (<code>Mjob</code>, <code>Fjob</code>, <code>reason</code>, <code>guardian</code>) are One-Hot Encoded so no fake numerical order is imposed. Binary columns are encoded with <code>drop='first'</code> to prevent collinearity. Ordered ratings (<code>Medu</code>, <code>Fedu</code>, <code>studytime</code>, <code>Dalc</code>, etc.) and continuous measurements (<code>age</code>, <code>absences</code>, <code>G1</code>, <code>G2</code>) are standardized strictly on the training split via <code>StandardScaler</code>.
+        </div>
+      </section>
+
+      <!-- 5. Model Training & Comparison -->
+      <section class="page-section" id="sec-models">
+        <div class="page-header">
+          <h1>🤖 Model Training &amp; Comparison</h1>
+          <p>Actual metrics calculated from 6 regression algorithms + mean baseline using an 80/20 split (<code>random_state=42</code>) and 5-fold cross-validation.</p>
+        </div>
+
+        <div class="segmented" id="modelExpSwitch">
+          <button class="seg-btn active" data-exp="A">Experiment A: Early Prediction (No G1 &amp; G2)</button>
+          <button class="seg-btn" data-exp="B">Experiment B: Grade-Based (With G1 &amp; G2)</button>
+        </div>
+
+        <div class="card">
+          <h3 id="modelExpTitle">Performance Comparison Table — Experiment A</h3>
+          <div class="table-wrap">
+            <table id="modelCompTable">
+              <thead>
+                <tr>
+                  <th>Rank</th>
+                  <th>Model</th>
+                  <th>MAE (Test) ↓</th>
+                  <th>RMSE (Test) ↓</th>
+                  <th>R² Score (Test) ↑</th>
+                  <th>MAE (5-Fold CV)</th>
+                  <th>R² (Train)</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Visual Performance Comparison (MAE, RMSE &amp; R²)</h3>
+          <div id="modelCompPlot" class="plot-box-tall"></div>
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <h3>MAE (Mean Absolute Error)</h3>
+            <div class="formula">MAE = (1/n) Σ |yᵢ − ŷᵢ|</div>
+            <p style="font-size:0.88rem;color:var(--text-muted);margin-bottom:0;">Average absolute difference between actual and predicted grades (in 0–20 points). <strong>Lower is better.</strong></p>
+          </div>
+          <div class="card">
+            <h3>RMSE (Root Mean Squared Error)</h3>
+            <div class="formula">RMSE = √[(1/n) Σ (yᵢ − ŷᵢ)²]</div>
+            <p style="font-size:0.88rem;color:var(--text-muted);margin-bottom:0;">Penalizes large mistakes more heavily than small ones. Same unit as G3 grades. <strong>Lower is better.</strong></p>
+          </div>
+          <div class="card">
+            <h3>R² Score</h3>
+            <div class="formula">R² = 1 − Σ(yᵢ − ŷᵢ)² / Σ(yᵢ − ȳ)²</div>
+            <p style="font-size:0.88rem;color:var(--text-muted);margin-bottom:0;">Fraction of grade variance explained by the model vs. predicting the average grade. <strong>Higher is better</strong> (1.0 is perfect).</p>
+          </div>
+        </div>
+
+        <div id="modelInsight" class="callout callout-info"></div>
+      </section>
+
+      <!-- 6. Feature Importance -->
+      <section class="page-section" id="sec-importance">
+        <div class="page-header">
+          <h1>🌟 Feature Importance Analysis</h1>
+          <p>Top 10 predictive features ranked via tree impurity reduction, standardized coefficients, or permutation importance (computed on the held-out test set).</p>
+        </div>
+
+        <div class="callout callout-warn">
+          <strong>⚠️ Predictive Importance ≠ Causation:</strong><br />
+          High feature importance shows how strongly the model relied on a feature to lower prediction error. It does <em>not</em> mean changing that feature guarantees a percentage increase or reduction in a student's grade.
+        </div>
+
+        <div class="card">
+          <div class="grid-2" style="margin-bottom:14px;">
+            <div>
+              <label for="fiExp">Experiment</label>
+              <select id="fiExp">
+                <option value="A">Experiment A: Early Prediction (No G1/G2)</option>
+                <option value="B">Experiment B: Grade-Based (With G1/G2)</option>
+              </select>
+            </div>
+            <div>
+              <label for="fiModel">Model</label>
+              <select id="fiModel">
+                <option value="Random Forest Regressor">Random Forest Regressor</option>
+                <option value="Gradient Boosting Regressor">Gradient Boosting Regressor</option>
+                <option value="Decision Tree Regressor">Decision Tree Regressor</option>
+                <option value="Linear Regression">Linear Regression</option>
+                <option value="Support Vector Regression (SVR)">Support Vector Regression (SVR)</option>
+                <option value="K-Nearest Neighbors">K-Nearest Neighbors</option>
+              </select>
+            </div>
+          </div>
+
+          <p id="fiMethodBadge" style="margin:0 0 12px;font-size:0.85rem;"></p>
+          <div id="fiPlot" class="plot-box-tall"></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>Top 10 Individual Encoded Features</h3>
+            <div class="table-wrap">
+              <table id="fiTable">
+                <thead>
+                  <tr>
+                    <th>Rank</th>
+                    <th>Feature</th>
+                    <th>Importance</th>
+                    <th>Relative %</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Grouped by Original Attribute</h3>
+            <div class="table-wrap">
+              <table id="fiGroupedTable">
+                <thead>
+                  <tr>
+                    <th>Base Feature</th>
+                    <th>Cumulative Score</th>
+                    <th>Share %</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. Student Grade Prediction -->
+      <section class="page-section" id="sec-predict">
+        <div class="page-header">
+          <h1>🎯 Student Grade Prediction Simulator</h1>
+          <p>Enter student attributes to predict the final mathematics grade (<strong>G3</strong>, 0–20 scale) using real trained scikit-learn models.</p>
+        </div>
+
+        <div class="card">
+          <div class="grid-2" style="margin-bottom:8px;">
+            <div>
+              <label for="predExp">Prediction Experiment</label>
+              <select id="predExp">
+                <option value="A">Experiment A: Early Prediction (excludes G1 &amp; G2)</option>
+                <option value="B">Experiment B: Grade-Based Prediction (includes G1 &amp; G2)</option>
+              </select>
+            </div>
+            <div>
+              <label for="predModel">Machine Learning Model</label>
+              <select id="predModel">
+                <option value="Gradient Boosting Regressor">Gradient Boosting Regressor</option>
+                <option value="Random Forest Regressor" selected>Random Forest Regressor</option>
+                <option value="Support Vector Regression (SVR)">Support Vector Regression (SVR)</option>
+                <option value="Linear Regression">Linear Regression</option>
+                <option value="Decision Tree Regressor">Decision Tree Regressor</option>
+                <option value="K-Nearest Neighbors">K-Nearest Neighbors</option>
+              </select>
+            </div>
+          </div>
+
+          <form id="predictionForm">
+            <div id="predFormFields"></div>
+            <button type="submit" class="btn btn-primary btn-block" id="predSubmitBtn">🚀 Predict Final Mathematics Grade</button>
+          </form>
+
+          <div id="predResultContainer"></div>
+        </div>
+      </section>
+
+      <!-- 8. Actual vs Predicted Diagnostics -->
+      <section class="page-section" id="sec-diagnostics">
+        <div class="page-header">
+          <h1>📉 Actual vs Predicted Diagnostics</h1>
+          <p>Inspect test-set prediction accuracy, residual distributions, and error behavior across all models.</p>
+        </div>
+
+        <div class="card">
+          <div class="grid-2">
+            <div>
+              <label for="diagExp">Experiment</label>
+              <select id="diagExp">
+                <option value="A">Experiment A: Early Prediction (No G1/G2)</option>
+                <option value="B" selected>Experiment B: Grade-Based (With G1/G2)</option>
+              </select>
+            </div>
+            <div>
+              <label for="diagModel">Model</label>
+              <select id="diagModel">
+                <option value="Gradient Boosting Regressor">Gradient Boosting Regressor</option>
+                <option value="Random Forest Regressor">Random Forest Regressor</option>
+                <option value="Support Vector Regression (SVR)">Support Vector Regression (SVR)</option>
+                <option value="Linear Regression">Linear Regression</option>
+                <option value="Decision Tree Regressor">Decision Tree Regressor</option>
+                <option value="K-Nearest Neighbors">K-Nearest Neighbors</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpi-grid-4" id="diagKpis"></div>
+
+        <div class="card">
+          <h3>1. Actual vs Predicted Final Grades (Test Set, n = 79)</h3>
+          <div id="diagScatterPlot" class="plot-box-tall"></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>2. Residual Error Distribution (Actual − Predicted)</h3>
+            <div id="diagHistPlot" class="plot-box"></div>
+          </div>
+          <div class="card">
+            <h3>3. Residuals vs Predicted Values</h3>
+            <div id="diagResPlot" class="plot-box"></div>
+          </div>
+        </div>
+
+        <div class="callout callout-info">
+          <strong>Key Diagnostic Takeaway — The Zero-Grade Anomaly:</strong><br />
+          Notice the largest positive/negative errors typically occur on students whose actual <code>G3 = 0</code> (often dropouts or exam absences). Because their earlier background or midterm marks looked moderate, regression models predict scores around 5–10 instead of 0.
+        </div>
+      </section>
+
+      <!-- 9. Project Information & Viva Guide -->
+      <section class="page-section" id="sec-about">
+        <div class="page-header">
+          <h1>📚 Project Information &amp; Viva Guide</h1>
+          <p>Architecture summary, mathematical foundations, and Q&amp;A preparation for undergraduate CSE academic evaluation.</p>
+        </div>
+
+        <div class="card">
+          <h3>🎓 Project Metadata</h3>
+          <ul style="line-height:1.85;margin:0;padding-left:20px;">
+            <li><strong>Project Title:</strong> Student Academic Performance Prediction Using Machine Learning</li>
+            <li><strong>Dataset Source:</strong> UCI Machine Learning Repository — <code>student-mat.csv</code> (395 students, 33 columns)</li>
+            <li><strong>Target Variable:</strong> Final Mathematics Grade (<code>G3</code>), scale 0–20</li>
+            <li><strong>Deployment Architecture:</strong> FastAPI Python Backend + Static HTML/CSS/Plotly.js Frontend on Vercel (with original Streamlit version preserved in <code>app.py</code>)</li>
+            <li><strong>ML Stack:</strong> Python, Pandas, NumPy, Scikit-learn, Plotly.js</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>📐 Algorithm Formulations</h3>
+          <details>
+            <summary>1. Linear Regression</summary>
+            <div class="formula">ŷ = β₀ + β₁X₁ + β₂X₂ + … + βₚXₚ</div>
+            <p>Fits linear weights minimizing the sum of squared residuals between actual and predicted grades.</p>
+          </details>
+          <details>
+            <summary>2. Decision Tree &amp; Random Forest Regressor</summary>
+            <div class="formula">MSE(Rₘ) = (1/|Rₘ|) Σ (yᵢ − ȳₘ)² &nbsp;|&nbsp; ŷ_RF = (1/B) Σ T_b(X)</div>
+            <p>Random Forest averages 150 bagged decision trees built with random feature subsets to reduce overfitting and variance.</p>
+          </details>
+          <details>
+            <summary>3. Gradient Boosting Regressor</summary>
+            <div class="formula">Fₘ(x) = Fₘ₋₁(x) + η · hₘ(x)</div>
+            <p>Sequentially trains shallow trees where each new tree fits the residual errors left by the previous ensemble.</p>
+          </details>
+          <details>
+            <summary>4. Support Vector Regression (SVR)</summary>
+            <div class="formula">min (1/2)‖w‖² + C Σ (ξᵢ + ξᵢ*)</div>
+            <p>Uses an RBF kernel and an ε-insensitive margin to capture smooth non-linear relationships while ignoring tiny noise errors.</p>
+          </details>
+          <details>
+            <summary>5. K-Nearest Neighbors Regressor (KNN)</summary>
+            <div class="formula">d(x, x′) = √[Σ (xⱼ − x′ⱼ)²]</div>
+            <p>Predicts grades as the inverse-distance-weighted average of the 7 closest standardized training students.</p>
+          </details>
+        </div>
+
+        <div class="card">
+          <h3>🎤 CSE Undergraduate Viva Voce Q&amp;A</h3>
+          <details open>
+            <summary>Q1: Why did you split the study into Experiment A and Experiment B?</summary>
+            <p>In real schools, predicting risk <em>before</em> midterm exams exist (Experiment A) is completely different from forecasting final scores <em>after</em> G1 and G2 are available (Experiment B). Comparing both quantitatively shows the huge predictive gain from continuous assessment (R² jumps from ~0.27 to ~0.82).</p>
+          </details>
+          <details>
+            <summary>Q2: How did you prevent data leakage?</summary>
+            <p>We split the dataset 80/20 first (<code>random_state=42</code>). All preprocessing transformers (<code>StandardScaler</code> and <code>OneHotEncoder</code>) sit inside a scikit-learn <code>Pipeline</code> and are fitted strictly on <code>X_train</code> before transforming <code>X_test</code>.</p>
+          </details>
+          <details>
+            <summary>Q3: Why do models struggle on students with G3 = 0?</summary>
+            <p>In Portuguese secondary schools, <code>G3 = 0</code> typically reflects dropout or exam absence rather than zero math knowledge. Since those students often had regular prior records, continuous regressors naturally predict moderate grades (5–10), creating noticeable residuals.</p>
+          </details>
+          <details>
+            <summary>Q4: Why does correlation or feature importance not prove causation?</summary>
+            <p>Both measure statistical association within the collected sample. Confounding variables (like socioeconomic resources, motivation, and school environment) can drive two features together without a direct cause-and-effect link.</p>
+          </details>
+        </div>
+
+        <div class="card">
+          <h3>📖 Reference Citation</h3>
+          <p style="margin:0;font-size:0.9rem;">
+            Cortez, P., &amp; Silva, A. (2008). <em>Using Data Mining to Predict Secondary School Student Performance.</em> Proceedings of the 5th Annual Future Business Technology Conference (FUBUTEC 2008), pp. 5–12, Porto, Portugal. EUROSIS, ISBN 978-9077381-39-7.
+          </p>
+        </div>
+      </section>
+
+      <footer class="app-footer">
+        Student Academic Performance Prediction System &middot; Undergraduate CSE ML Project<br />
+        Powered by Python, FastAPI, Scikit-learn, Pandas, Plotly.js &amp; Vercel
+      </footer>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

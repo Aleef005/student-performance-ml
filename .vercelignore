@@ -1,0 +1,12 @@
+# Exclude local-only and Streamlit-specific files from Vercel deployment
+app.py
+run_app.bat
+verify_project.py
+standalone_engine.py
+requirements-streamlit.txt
+__pycache__/
+**/__pycache__/
+*.pyc
+.venv/
+venv/
+.git/

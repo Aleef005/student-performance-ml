@@ -1,0 +1,1284 @@
+"""
+Student Academic Performance Prediction Using Machine Learning
+Complete Interactive Streamlit Application
+"""
+
+import os
+import sys
+from pathlib import Path
+import json
+
+# Setup paths
+ROOT_DIR = Path(__file__).resolve().parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+import streamlit as st
+import pandas as pd
+import numpy as np
+
+# Internal module imports
+from src.config import (
+    DATASET_PATH,
+    DOCS_PATH,
+    TARGET_COL,
+    GRADE_MIN,
+    GRADE_MAX,
+    PASSING_GRADE,
+    FEATURE_GROUPS,
+    FEATURE_METADATA,
+    EXPERIMENT_A_EXCLUDE,
+    EXPERIMENT_B_EXCLUDE,
+    BINARY_FEATURES,
+    NOMINAL_FEATURES,
+    ORDINAL_FEATURES,
+    NUMERICAL_FEATURES_EXP_A,
+    NUMERICAL_FEATURES_EXP_B,
+)
+from src.data_loader import (
+    load_data,
+    get_dataset_overview,
+    get_column_details,
+    get_descriptive_stats,
+)
+from src.preprocessing import (
+    detect_outliers_iqr,
+    prepare_train_test_data,
+)
+from src.models import (
+    train_and_evaluate_experiment,
+    get_comparison_dataframe,
+)
+from src.feature_importance import (
+    compute_feature_importance,
+    group_encoded_features,
+)
+from src.visualizations import (
+    plot_final_grade_distribution,
+    plot_studytime_vs_grade,
+    plot_absences_vs_grade,
+    plot_failures_vs_grade,
+    plot_age_vs_grade,
+    plot_family_education_vs_grade,
+    plot_g1_vs_g3,
+    plot_g2_vs_g3,
+    plot_correlation_heatmap,
+    plot_gender_performance,
+    plot_address_performance,
+    plot_school_performance,
+    plot_model_comparison_metrics,
+    plot_feature_importance_bars,
+    plot_actual_vs_predicted,
+    plot_residuals_distribution,
+    plot_residuals_vs_predicted,
+)
+from src.utils import (
+    get_grade_classification,
+    CUSTOM_CSS,
+)
+
+# -----------------------------------------------------------------------------
+# Streamlit Page Configuration
+# -----------------------------------------------------------------------------
+st.set_page_config(
+    page_title="Student Academic Performance Prediction | ML",
+    page_icon="🎓",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+# Inject custom styling
+st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
+
+# -----------------------------------------------------------------------------
+# Cached Data and Model Training
+# -----------------------------------------------------------------------------
+@st.cache_data(show_spinner="Loading student dataset...")
+def get_cached_dataset():
+    return load_data()
+
+@st.cache_resource(show_spinner="Training Machine Learning Models for Experiment A (Early Prediction)...")
+def get_cached_experiment_a(_df: pd.DataFrame):
+    return train_and_evaluate_experiment(_df, experiment="A", test_size=0.20, random_state=42)
+
+@st.cache_resource(show_spinner="Training Machine Learning Models for Experiment B (Grade-Based Prediction)...")
+def get_cached_experiment_b(_df: pd.DataFrame):
+    return train_and_evaluate_experiment(_df, experiment="B", test_size=0.20, random_state=42)
+
+# Load dataset
+try:
+    df = get_cached_dataset()
+    overview_stats = get_dataset_overview(df)
+except Exception as e:
+    st.error(f"Error loading dataset: {e}")
+    st.stop()
+
+# -----------------------------------------------------------------------------
+# Sidebar Navigation
+# -----------------------------------------------------------------------------
+st.sidebar.image(
+    "https://img.icons8.com/fluency/96/graduation-cap.png",
+    width=70
+)
+st.sidebar.title("Student ML System")
+st.sidebar.caption("Undergraduate CSE Academic Project")
+
+navigation_selection = st.sidebar.radio(
+    "Navigation Menu",
+    [
+        "1. 🏠 Dashboard Overview",
+        "2. 🔍 Dataset Explorer",
+        "3. 📊 Exploratory Data Analysis (EDA)",
+        "4. ⚙️ Data Preprocessing Pipeline",
+        "5. 🤖 Model Training & Comparison",
+        "6. 🌟 Feature Importance Analysis",
+        "7. 🎯 Student Grade Prediction Simulator",
+        "8. 📉 Actual vs Predicted Diagnostics",
+        "9. 📚 Project Information & Viva Guide",
+    ],
+    index=0
+)
+
+st.sidebar.divider()
+st.sidebar.markdown(
+    """
+    **Dataset Information:**
+    - Source: UCI Machine Learning Repository
+    - Total Students: **395**
+    - Total Attributes: **33**
+    - Target: **G3** (0–20 Math Grade)
+    """
+)
+
+# -----------------------------------------------------------------------------
+# Section 1: Dashboard Overview
+# -----------------------------------------------------------------------------
+if navigation_selection.startswith("1."):
+    st.title("🎓 Student Academic Performance Prediction Using Machine Learning")
+    st.markdown(
+        """
+        Welcome to the **Student Academic Performance Prediction System**, an end-to-end interactive 
+        machine learning platform developed for analyzing student academic behaviors, discovering statistical 
+        patterns, training multiple regression algorithms, and predicting final mathematics examination grades (**G3**).
+        """
+    )
+
+    st.markdown("### 📌 Key Dataset Metrics")
+    kpi_col1, kpi_col2, kpi_col3, kpi_col4, kpi_col5, kpi_col6 = st.columns(6)
+
+    with kpi_col1:
+        st.markdown(
+            f"""
+            <div class="metric-card">
+                <div class="metric-title">Total Students</div>
+                <div class="metric-value">{overview_stats['total_students']}</div>
+                <div class="metric-subtitle">Secondary school records</div>
+            </div>
+            """, unsafe_allow_html=True
+        )
+
+    with kpi_col2:
+        st.markdown(
+            f"""
+            <div class="metric-card">
+                <div class="metric-title">Features</div>
+                <div class="metric-value">{overview_stats['total_features']}</div>
+                <div class="metric-subtitle">Demographic, social, academic</div>
+            </div>
+            """, unsafe_allow_html=True
+        )
+
+    with kpi_col3:
+        st.markdown(
+            f"""
+            <div class="metric-card">
+                <div class="metric-title">Missing Values</div>
+                <div class="metric-value">{overview_stats['missing_values']}</div>
+                <div class="metric-subtitle">100% complete dataset</div>
+            </div>
+            """, unsafe_allow_html=True
+        )
+
+    with kpi_col4:
+        st.markdown(
+            f"""
+            <div class="metric-card">
+                <div class="metric-title">Average Grade</div>
+                <div class="metric-value">{overview_stats['avg_final_grade']}</div>
+                <div class="metric-subtitle">Out of 20 points (Std: {overview_stats['std_final_grade']})</div>
+            </div>
+            """, unsafe_allow_html=True
+        )
+
+    with kpi_col5:
+        st.markdown(
+            f"""
+            <div class="metric-card">
+                <div class="metric-title">Pass Rate</div>
+                <div class="metric-value">{overview_stats['pass_rate']}%</div>
+                <div class="metric-subtitle">{overview_stats['pass_count']} students >= 10/20</div>
+            </div>
+            """, unsafe_allow_html=True
+        )
+
+    with kpi_col6:
+        st.markdown(
+            f"""
+            <div class="metric-card">
+                <div class="metric-title">Grade Range</div>
+                <div class="metric-value">{int(overview_stats['min_final_grade'])} – {int(overview_stats['max_final_grade'])}</div>
+                <div class="metric-subtitle">Min: 0 | Max: 20</div>
+            </div>
+            """, unsafe_allow_html=True
+        )
+
+    st.divider()
+
+    st.markdown("### 🎯 Project Objectives & Academic Context")
+    obj_col1, obj_col2 = st.columns([3, 2])
+
+    with obj_col1:
+        st.markdown(
+            """
+            In modern educational institutions, early identification of students at risk of underperformance 
+            allows teachers, academic counselors, and administrators to deliver timely, personalized pedagogical 
+            interventions. 
+
+            This research project tackles this challenge through two distinct experimental paradigms:
+            
+            1. **Experiment A (Early Academic Performance Prediction):** 
+               Predicts final mathematics achievement using only student demographic backgrounds, study habits, 
+               parental involvement, attendance, and lifestyle factors **before any midterm examinations are taken** 
+               (excluding G1 and G2).
+            2. **Experiment B (Grade-Based Performance Prediction):** 
+               Integrates first-period (G1) and second-period (G2) evaluation results to examine how continuous 
+               formative evaluations enhance end-of-term predictive accuracy.
+            """
+        )
+
+    with obj_col2:
+        st.info(
+            """
+            **Academic Project Information**
+            - **Target Variable:** Final Mathematics Grade (`G3`), 0–20 point scale.
+            - **Passing Threshold:** 10.0 points (standard Portuguese grading system).
+            - **Zero-Grade Anomaly:** 38 students (9.6%) scored 0, representing non-attendance or course withdrawal.
+            - **Evaluation Metrics:** MAE, RMSE, and R² Score.
+            """
+        )
+
+    st.subheader("📈 Quick Distribution of Final Grades (G3)")
+    fig_overview = plot_final_grade_distribution(df)
+    st.plotly_chart(fig_overview, width="stretch")
+
+# -----------------------------------------------------------------------------
+# Section 2: Dataset Explorer
+# -----------------------------------------------------------------------------
+elif navigation_selection.startswith("2."):
+    st.title("🔍 Dataset Explorer")
+    st.markdown(
+        """
+        Explore the authentic **UCI Student Performance Dataset (`student-mat.csv`)**. 
+        You can inspect all 33 columns, filter records dynamically, view descriptive statistics, 
+        and consult the comprehensive data dictionary.
+        """
+    )
+
+    tab_data, tab_dictionary, tab_stats, tab_quality = st.tabs([
+        "📋 Interactive Data Table",
+        "📖 Feature Dictionary (All 33 Columns)",
+        "📊 Descriptive Statistics",
+        "🛡️ Data Quality & Integrity"
+    ])
+
+    with tab_data:
+        st.subheader("Filter and Search Students")
+        f_col1, f_col2, f_col3, f_col4 = st.columns(4)
+        with f_col1:
+            sel_school = st.multiselect("Filter School", options=["GP", "MS"], default=["GP", "MS"])
+        with f_col2:
+            sel_sex = st.multiselect("Filter Sex", options=["F", "M"], default=["F", "M"])
+        with f_col3:
+            sel_age = st.slider("Filter Age Range", min_value=15, max_value=22, value=(15, 22))
+        with f_col4:
+            sel_grade = st.slider("Filter Final Grade (G3)", min_value=0, max_value=20, value=(0, 20))
+
+        filtered_df = df[
+            (df["school"].isin(sel_school)) &
+            (df["sex"].isin(sel_sex)) &
+            (df["age"].between(sel_age[0], sel_age[1])) &
+            (df["G3"].between(sel_grade[0], sel_grade[1]))
+        ]
+
+        st.caption(f"Showing **{len(filtered_df)}** of **{len(df)}** student records.")
+
+        view_mode = st.radio("View Mode", ["Full Filtered Table", "First 5 Records (Head)", "Last 5 Records (Tail)"], horizontal=True)
+        if view_mode == "First 5 Records (Head)":
+            st.dataframe(filtered_df.head(5), width="stretch")
+        elif view_mode == "Last 5 Records (Tail)":
+            st.dataframe(filtered_df.tail(5), width="stretch")
+        else:
+            st.dataframe(filtered_df, width="stretch")
+
+        # Download dataset option
+        csv_data = df.to_csv(sep=";", index=False).encode("utf-8")
+        st.download_button(
+            label="📥 Download student-mat.csv (Original Semicolon Delimited)",
+            data=csv_data,
+            file_name="student-mat.csv",
+            mime="text/csv"
+        )
+
+    with tab_dictionary:
+        st.subheader("All 33 Features Recognized and Categorized")
+        st.markdown(
+            "Every single feature is listed below with its formal categorization, data type, "
+            "distinct values, and simple English meaning:"
+        )
+        col_summary_df = get_column_details(df)
+        st.dataframe(col_summary_df, width="stretch", height=500)
+
+        # Categorized breakdown cards
+        for group_name, cols in FEATURE_GROUPS.items():
+            with st.expander(f"📁 Group: {group_name} ({len(cols)} features)"):
+                for c in cols:
+                    meta = FEATURE_METADATA.get(c, {})
+                    st.markdown(f"- **`{c}`** ({meta.get('type', 'N/A')}): {meta.get('description', '')}")
+
+    with tab_stats:
+        st.subheader("Numerical Feature Descriptive Statistics")
+        desc_df = get_descriptive_stats(df)
+        st.dataframe(desc_df.style.format("{:.2f}"), width="stretch")
+
+    with tab_quality:
+        st.subheader("Data Cleaning & Quality Diagnostics")
+        q_col1, q_col2 = st.columns(2)
+        with q_col1:
+            st.markdown("#### 1. Missing Value Check")
+            null_counts = df.isna().sum()
+            total_nulls = null_counts.sum()
+            if total_nulls == 0:
+                st.success("✅ Clean Dataset: Zero missing (NaN) values detected across all 33 columns.")
+            else:
+                st.warning(f"Detected {total_nulls} missing values.")
+
+        with q_col2:
+            st.markdown("#### 2. Duplicate Records Check")
+            dup_count = df.duplicated().sum()
+            if dup_count == 0:
+                st.success("✅ No Duplicates: Every row represents a unique student entry.")
+            else:
+                st.warning(f"Detected {dup_count} duplicate rows.")
+
+        st.markdown("#### 3. Zero-Grade Anomaly")
+        st.markdown(
+            """
+            In Portuguese secondary schools, students who drop out, fail to attend the examination, 
+            or receive disciplinary disqualification are assigned a grade of **0**. 
+            In this dataset, **38 students (9.6%)** have `G3 = 0`. This creates a bi-modal or zero-inflated 
+            phenomenon that standard linear regressors naturally struggle with unless non-linear or ensemble 
+            models are employed.
+            """
+        )
+
+# -------------------------------------------------------------
+# Section 3: Exploratory Data Analysis (EDA)
+# -------------------------------------------------------------
+elif navigation_selection.startswith("3."):
+    st.title("📊 Exploratory Data Analysis (EDA)")
+    st.markdown(
+        """
+        Interactive visualizations exploring behavioral, demographic, and academic patterns 
+        associated with students' final mathematics grades.
+        """
+    )
+    st.markdown(
+        """
+        <div class="academic-note">
+            <strong>⚠️ Scientific Principle: Correlation Does Not Prove Causation.</strong><br>
+            The charts below illustrate empirical associations and statistical correlations within this sample. 
+            A strong correlation does not demonstrate that changing a factor will directly cause higher or lower student marks.
+        </div>
+        """, unsafe_allow_html=True
+    )
+
+    eda_choice = st.selectbox(
+        "Select EDA Visualization to Inspect:",
+        [
+            "1. Final Grade Distribution (G3)",
+            "2. Study Time vs Final Grade",
+            "3. Absences vs Final Grade",
+            "4. Previous Failures vs Final Grade",
+            "5. Age vs Final Grade",
+            "6. Family Education (Medu & Fedu) vs Final Grade",
+            "7. First-Period Grade (G1) vs Final Grade (G3)",
+            "8. Second-Period Grade (G2) vs Final Grade (G3)",
+            "9. Correlation Heatmap",
+            "10. Gender-Wise Academic Performance",
+            "11. Urban vs Rural Student Performance",
+            "12. School-Wise Academic Performance",
+        ]
+    )
+
+    st.divider()
+
+    if eda_choice.startswith("1."):
+        st.subheader("1. Final Mathematics Grade Distribution (G3)")
+        fig = plot_final_grade_distribution(df)
+        st.plotly_chart(fig, width="stretch")
+        st.markdown(
+            """
+            **Explanation in Simple English:**
+            - The final grade ranges from **0 to 20**, with the official passing threshold set at **10**.
+            - The majority of passing students form a bell-shaped distribution centered between **10 and 12**.
+            - A distinct cluster of **38 students (9.6%)** score exactly **0**, which represents students who 
+              either missed the final examination or discontinued the course.
+            """
+        )
+
+    elif eda_choice.startswith("2."):
+        st.subheader("2. Weekly Study Time vs Final Grade")
+        fig = plot_studytime_vs_grade(df)
+        st.plotly_chart(fig, width="stretch")
+        st.markdown(
+            """
+            **Explanation in Simple English:**
+            - Weekly study time is categorized into 4 tiers: `< 2 hours`, `2–5 hours`, `5–10 hours`, and `> 10 hours`.
+            - Students in higher study-time tiers exhibit higher median grades and fewer failing marks.
+            - However, there are individual exceptions, demonstrating that study efficiency and prior background also matter.
+            """
+        )
+
+    elif eda_choice.startswith("3."):
+        st.subheader("3. School Absences vs Final Grade")
+        fig = plot_absences_vs_grade(df)
+        st.plotly_chart(fig, width="stretch")
+        st.markdown(
+            """
+            **Explanation in Simple English:**
+            - Absences range from 0 to 93 days, with most students having fewer than 10 absences.
+            - While low-to-moderate absences do not necessarily harm grades, chronic absenteeism shows a slight negative 
+              trend line. Interestingly, some students with zero absences still scored 0 on the final exam due to exam non-attendance.
+            """
+        )
+
+    elif eda_choice.startswith("4."):
+        st.subheader("4. Previous Class Failures vs Final Grade")
+        fig = plot_failures_vs_grade(df)
+        st.plotly_chart(fig, width="stretch")
+        st.markdown(
+            """
+            **Explanation in Simple English:**
+            - Past academic failures show one of the strongest negative relationships with final performance.
+            - Students with **0 past failures** achieve an average grade around **11.2**, whereas students with 
+              **2 or more failures** achieve an average grade below **7.0**.
+            """
+        )
+
+    elif eda_choice.startswith("5."):
+        st.subheader("5. Student Age vs Final Grade")
+        fig = plot_age_vs_grade(df)
+        st.plotly_chart(fig, width="stretch")
+        st.markdown(
+            """
+            **Explanation in Simple English:**
+            - Most students in the dataset are between 15 and 18 years old.
+            - Older students (19–22 years old) tend to have repeated previous academic grades, resulting in a slight 
+              downward trend in average mathematics performance.
+            """
+        )
+
+    elif eda_choice.startswith("6."):
+        st.subheader("6. Parental Education Level vs Final Grade")
+        fig = plot_family_education_vs_grade(df)
+        st.plotly_chart(fig, width="stretch")
+        st.markdown(
+            """
+            **Explanation in Simple English:**
+            - Mother's education (`Medu`) and Father's education (`Fedu`) are measured on a 0 to 4 scale.
+            - Students whose parents have higher education (level 4) achieve an average grade of over **11.5**, 
+              compared to below **9.0** for students whose parents had no formal schooling (level 0).
+            """
+        )
+
+    elif eda_choice.startswith("7."):
+        st.subheader("7. First-Period Grade (G1) vs Final Grade (G3)")
+        fig = plot_g1_vs_g3(df)
+        st.plotly_chart(fig, width="stretch")
+        st.markdown(
+            """
+            **Explanation in Simple English:**
+            - A strong positive linear correlation (**r ≈ 0.80**) exists between first-period marks (G1) and final marks (G3).
+            - Students who succeed in the first term almost invariably carry that momentum into the final grade.
+            """
+        )
+
+    elif eda_choice.startswith("8."):
+        st.subheader("8. Second-Period Grade (G2) vs Final Grade (G3)")
+        fig = plot_g2_vs_g3(df)
+        st.plotly_chart(fig, width="stretch")
+        st.markdown(
+            """
+            **Explanation in Simple English:**
+            - The second-period grade (G2) exhibits an even higher linear correlation (**r ≈ 0.90**) with the final grade (G3).
+            - This explains why models in **Experiment B** achieve significantly higher accuracy than those in **Experiment A**.
+            """
+        )
+
+    elif eda_choice.startswith("9."):
+        st.subheader("9. Correlation Heatmap")
+        fig = plot_correlation_heatmap(df)
+        st.plotly_chart(fig, width="stretch")
+        st.markdown(
+            """
+            **Explanation in Simple English:**
+            - This heatmap shows the Pearson correlation coefficient between all numerical attributes.
+            - Red cells represent positive correlations; blue cells represent negative correlations.
+            - Notice that `G1` and `G2` have the strongest positive correlation with `G3`, while `failures` has 
+              the strongest negative correlation.
+            """
+        )
+
+    elif eda_choice.startswith("10."):
+        st.subheader("10. Gender-Wise Academic Performance")
+        fig = plot_gender_performance(df)
+        st.plotly_chart(fig, width="stretch")
+        st.markdown(
+            """
+            **Explanation in Simple English:**
+            - Both male and female students exhibit similar overall distributions and median scores.
+            - Male students have a slightly higher mean score in mathematics in this specific school cohort, 
+              though the difference is modest and individual variation is high.
+            """
+        )
+
+    elif eda_choice.startswith("11."):
+        st.subheader("11. Urban vs Rural Student Performance")
+        fig = plot_address_performance(df)
+        st.plotly_chart(fig, width="stretch")
+        st.markdown(
+            """
+            **Explanation in Simple English:**
+            - Students residing in urban areas (`U`) have slightly higher average final grades than rural students (`R`).
+            - Rural students frequently report longer travel times and lower home internet access, which are 
+              contributing contextual factors.
+            """
+        )
+
+    elif eda_choice.startswith("12."):
+        st.subheader("12. School-Wise Academic Performance")
+        fig = plot_school_performance(df)
+        st.plotly_chart(fig, width="stretch")
+        st.markdown(
+            """
+            **Explanation in Simple English:**
+            - Students from Gabriel Pereira (`GP`) represent the majority of records and have a higher median 
+              grade than Mousinho da Silveira (`MS`).
+            """
+        )
+
+# -------------------------------------------------------------
+# Section 4: Data Preprocessing Pipeline
+# -------------------------------------------------------------
+elif navigation_selection.startswith("4."):
+    st.title("⚙️ Data Preprocessing Pipeline")
+    st.markdown(
+        """
+        A robust machine learning pipeline requires rigorous data preprocessing to ensure valid statistical 
+        learning and **prevent data leakage**.
+        """
+    )
+
+    st.markdown("### 📋 Preprocessing Architecture")
+    st.markdown(
+        """
+        ```mermaid
+        flowchart LR
+            Raw[Raw Dataset: student-mat.csv] --> Split[Reproducible Train/Test Split: 80/20]
+            Split --> Train[X_train & y_train]
+            Split --> Test[X_test & y_test]
+            Train --> Fit[Fit Preprocessor: Scaler + Encoders ONLY on X_train]
+            Fit --> TransTrain[Transform X_train]
+            Fit --> TransTest[Transform X_test without refitting]
+            TransTrain --> Models[Train ML Regressors]
+            TransTest --> Eval[Evaluate Generalization Metrics]
+        ```
+        """
+    )
+
+    st.divider()
+
+    st.markdown("### 1. Feature Type Classification & Encoding Strategy")
+    enc_col1, enc_col2, enc_col3 = st.columns(3)
+
+    with enc_col1:
+        st.markdown("#### 🔲 Binary Categorical")
+        st.markdown(
+            """
+            Features with exactly two classes:
+            - `school`, `sex`, `address`, `famsize`, `Pstatus`, `schoolsup`, `famsup`, `paid`, `activities`, `nursery`, `higher`, `internet`, `romantic`.
+            - **Handling:** One-Hot Encoded with `drop='first'` to avoid multicollinearity.
+            """
+        )
+
+    with enc_col2:
+        st.markdown("#### 🏷️ Nominal Multi-Class")
+        st.markdown(
+            """
+            Categories without inherent order:
+            - `Mjob`, `Fjob` (5 classes)
+            - `reason` (4 classes)
+            - `guardian` (3 classes)
+            - **Handling:** One-Hot Encoded with `handle_unknown='ignore'`.
+            """
+        )
+
+    with enc_col3:
+        st.markdown("#### 📏 Ordinal & Numerical")
+        st.markdown(
+            """
+            Features with natural ordered magnitude:
+            - Ordinal: `Medu`, `Fedu`, `traveltime`, `studytime`, `failures`, `famrel`, `freetime`, `goout`, `Dalc`, `Walc`, `health`.
+            - Continuous: `age`, `absences` (plus `G1`, `G2` in Exp B).
+            - **Handling:** Standardized via `StandardScaler(mean=0, std=1)`.
+            """
+        )
+
+    st.divider()
+
+    st.markdown("### 2. Outlier Investigation (IQR Method)")
+    st.markdown(
+        """
+        Outliers were investigated using the Interquartile Range (**IQR**) formula:
+        $$\\text{IQR} = Q_3 - Q_1$$
+        $$\\text{Lower Bound} = Q_1 - 1.5 \\times \\text{IQR}, \\quad \\text{Upper Bound} = Q_3 + 1.5 \\times \\text{IQR}$$
+        """
+    )
+    iqr_summary = detect_outliers_iqr(df)
+    iqr_rows = []
+    for col, v in iqr_summary.items():
+        iqr_rows.append({
+            "Feature": col,
+            "Q1 (25th)": v["Q1"],
+            "Q3 (75th)": v["Q3"],
+            "IQR": v["IQR"],
+            "Lower Bound": v["lower_bound"],
+            "Upper Bound": v["upper_bound"],
+            "Outlier Count": v["outlier_count"],
+            "Outlier %": f"{v['outlier_percentage']}%",
+            "Sample Outlier Values": str(v["outlier_values"][:5])
+        })
+    st.dataframe(pd.DataFrame(iqr_rows), width="stretch")
+    st.caption("Note: Outliers were retained rather than deleted because extreme absences and zero grades are genuine educational events.")
+
+    st.divider()
+
+    st.markdown("### 3. Strict Prevention of Data Leakage")
+    st.info(
+        """
+        **Methodological Rigor:** 
+        To guarantee that test evaluation reflects true generalization, all statistical transformers 
+        (`StandardScaler` means/variances and `OneHotEncoder` category dictionaries) are fitted **strictly 
+        on the training split (80%)**. The test split (20%) is transformed using the pre-fitted parameters 
+        inside Scikit-learn `Pipeline` objects.
+        """
+    )
+
+# -------------------------------------------------------------
+# Section 5: Model Training & Model Comparison
+# -------------------------------------------------------------
+elif navigation_selection.startswith("5."):
+    st.title("🤖 Model Training & Comparison")
+    st.markdown(
+        """
+        Train and evaluate all **6 Machine Learning Regression Algorithms** plus a baseline mean predictor 
+        across the two academic experiments.
+        """
+    )
+
+    exp_choice = st.radio(
+        "Select Experiment to Inspect:",
+        [
+            "Experiment A: Early Academic Performance Prediction (Without G1 & G2)",
+            "Experiment B: Grade-Based Prediction (With G1 & G2)"
+        ],
+        horizontal=True
+    )
+    is_exp_a = "Experiment A" in exp_choice
+
+    with st.spinner("Retrieving model results..."):
+        exp_data = get_cached_experiment_a(df) if is_exp_a else get_cached_experiment_b(df)
+        df_comparison = get_comparison_dataframe(exp_data)
+
+    st.markdown("### 📊 Performance Comparison Table")
+    st.dataframe(df_comparison, width="stretch")
+
+    st.markdown("### 📈 Visual Comparison: MAE, RMSE, and R²")
+    fig_metrics = plot_model_comparison_metrics(df_comparison)
+    st.plotly_chart(fig_metrics, width="stretch")
+
+    st.divider()
+
+    st.markdown("### 📖 Understanding Evaluation Metrics in Simple English")
+    m_col1, m_col2, m_col3 = st.columns(3)
+
+    with m_col1:
+        st.markdown("#### 1. Mean Absolute Error (MAE)")
+        st.markdown(
+            """
+            $$\\text{MAE} = \\frac{1}{n} \\sum_{i=1}^{n} |y_i - \\hat{y}_i|$$
+            - **Meaning:** Average absolute difference between the predicted grade and the actual grade.
+            - **Unit:** In actual grade points (0–20 scale).
+            - **Lower is better.** An MAE of 1.4 means predictions are on average within 1.4 marks of truth.
+            """
+        )
+
+    with m_col2:
+        st.markdown("#### 2. Root Mean Squared Error (RMSE)")
+        st.markdown(
+            """
+            $$\\text{RMSE} = \\sqrt{\\frac{1}{n} \\sum_{i=1}^{n} (y_i - \\hat{y}_i)^2}$$
+            - **Meaning:** Square root of the average squared errors.
+            - **Characteristics:** Penalizes larger mistakes much more severely than small ones.
+            - **Lower is better.**
+            """
+        )
+
+    with m_col3:
+        st.markdown("#### 3. R² Score (Coefficient of Determination)")
+        st.markdown(
+            """
+            $$R^2 = 1 - \\frac{\\sum (y_i - \\hat{y}_i)^2}{\\sum (y_i - \\bar{y})^2}$$
+            - **Meaning:** Percentage of grade variance explained by the model compared to the baseline mean.
+            - **Scale:** 1.0 is perfect prediction; 0.0 is equivalent to just guessing the average.
+            - **Higher is better.**
+            """
+        )
+
+    st.divider()
+
+    st.markdown("### 💡 Comparative Findings Between Experiment A and B")
+    if is_exp_a:
+        st.markdown(
+            """
+            - **In Experiment A (Early Prediction without G1 & G2):** 
+              The models attempt to forecast final exam results using only student socio-demographics, lifestyle, 
+              study habits, and past failures. The R² score is modest (around **0.15 to 0.25**). 
+              This proves that while socio-demographic indicators provide early formative warning signals, 
+              they cannot deterministically pinpoint exact final examination marks without actual coursework results.
+            """
+        )
+    else:
+        st.markdown(
+            """
+            - **In Experiment B (With G1 & G2):** 
+              The R² score surges dramatically to over **0.80 to 0.85**, and MAE drops below **1.5 grade points**!
+              Linear Regression and Gradient Boosting perform exceptionally well here because midterm exam marks 
+              are direct empirical measurements of subject mastery.
+            """
+        )
+
+# -------------------------------------------------------------
+# Section 6: Feature Importance Analysis
+# -------------------------------------------------------------
+elif navigation_selection.startswith("6."):
+    st.title("🌟 Feature Importance Analysis")
+    st.markdown(
+        """
+        Understand which student attributes provide the highest predictive signal in the trained models.
+        """
+    )
+    st.markdown(
+        """
+        <div class="academic-note">
+            <strong>⚠️ Educational Principle: Predictive Importance ≠ Direct Causality</strong><br>
+            A high feature importance ranking means the algorithm found that feature valuable for reducing 
+            prediction errors across students. It does <em>not</em> imply that directly altering that single 
+            feature will cause a proportionate percentage change in a student's grade.
+        </div>
+        """, unsafe_allow_html=True
+    )
+
+    fi_col1, fi_col2 = st.columns(2)
+    with fi_col1:
+        fi_exp = st.selectbox(
+            "Select Experiment:",
+            ["Experiment A: Early Prediction (Without G1/G2)", "Experiment B: Grade-Based (With G1/G2)"]
+        )
+    with fi_col2:
+        fi_model = st.selectbox(
+            "Select Model:",
+            [
+                "Random Forest Regressor",
+                "Gradient Boosting Regressor",
+                "Decision Tree Regressor",
+                "Linear Regression",
+                "Support Vector Regression (SVR)",
+                "K-Nearest Neighbors",
+            ]
+        )
+
+    is_exp_a = "Experiment A" in fi_exp
+    exp_key = "A" if is_exp_a else "B"
+    exp_data = get_cached_experiment_a(df) if is_exp_a else get_cached_experiment_b(df)
+    pipeline = exp_data["fitted_pipelines"].get(fi_model)
+
+    if pipeline is not None:
+        _, X_sample, _, y_sample = prepare_train_test_data(
+            df, experiment=exp_key, test_size=0.20, random_state=42
+        )
+
+        df_imp = compute_feature_importance(pipeline, fi_model, X_sample, y_sample, top_k=10)
+
+        st.subheader(f"Top 10 Important Features for {fi_model} ({fi_exp.split(':')[0]})")
+        fig_imp = plot_feature_importance_bars(df_imp, f"({fi_model})")
+        st.plotly_chart(fig_imp, width="stretch")
+
+        st.markdown("### 📋 Detailed Feature Importance Rankings")
+        st.dataframe(df_imp[["Rank", "Feature", "Relative Importance (%)", "Method"]], width="stretch")
+
+        st.markdown("### 🔍 Grouped Feature Importance (Parent Attributes)")
+        df_grouped = group_encoded_features(df_imp)
+        st.dataframe(df_grouped.head(8), width="stretch")
+
+        st.markdown(
+            f"""
+            **Explanation in Simple English for {fi_model}:**
+            - In **Experiment A**, the most influential predictive features are typically **`failures`** (past academic setbacks), 
+              **`absences`**, **`Medu`** (mother's education level), and **`age`**.
+            - In **Experiment B**, **`G2`** (period 2 exam) and **`G1`** (period 1 exam) overwhelmingly account for over **70–80%** 
+              of total model predictive weight, demonstrating that recent academic performance is the single best predictor of final success.
+            """
+        )
+
+# -------------------------------------------------------------
+# Section 7: Student Grade Prediction Simulator
+# -------------------------------------------------------------
+elif navigation_selection.startswith("7."):
+    st.title("🎯 Student Grade Prediction Simulator")
+    st.markdown(
+        """
+        Interactive tool for academic advisors, educators, and students. 
+        Enter student demographic, family, lifestyle, and academic habits to simulate their predicted final Mathematics grade (**G3**).
+        """
+    )
+
+    pred_exp = st.selectbox(
+        "Choose Prediction Experiment:",
+        [
+            "Experiment A: Early Prediction (Without Midterm Exams G1 & G2)",
+            "Experiment B: Grade-Based Prediction (With Midterm Exams G1 & G2)"
+        ]
+    )
+    is_exp_a = "Experiment A" in pred_exp
+
+    model_list = [
+        "Random Forest Regressor",
+        "Gradient Boosting Regressor",
+        "Linear Regression",
+        "Decision Tree Regressor",
+        "Support Vector Regression (SVR)",
+        "K-Nearest Neighbors"
+    ]
+    chosen_model_name = st.selectbox("Choose Machine Learning Algorithm:", model_list)
+
+    exp_data = get_cached_experiment_a(df) if is_exp_a else get_cached_experiment_b(df)
+    fitted_pipe = exp_data["fitted_pipelines"][chosen_model_name]
+    model_mae = exp_data["results"][chosen_model_name]["MAE"]
+
+    st.divider()
+
+    st.subheader("📝 Enter Student Information")
+
+    with st.form("student_prediction_form"):
+        # Section A: Student Information
+        st.markdown("#### A. Student Demographics")
+        s_col1, s_col2, s_col3, s_col4 = st.columns(4)
+        with s_col1:
+            inp_school = st.selectbox("School", options=["GP", "MS"], format_func=lambda x: "Gabriel Pereira (GP)" if x=="GP" else "Mousinho da Silveira (MS)")
+            inp_sex = st.selectbox("Sex", options=["F", "M"], format_func=lambda x: "Female (F)" if x=="F" else "Male (M)")
+        with s_col2:
+            inp_age = st.slider("Age (Years)", min_value=15, max_value=22, value=17)
+            inp_address = st.selectbox("Address", options=["U", "R"], format_func=lambda x: "Urban (U)" if x=="U" else "Rural (R)")
+        with s_col3:
+            inp_famsize = st.selectbox("Family Size", options=["GT3", "LE3"], format_func=lambda x: "> 3 Members (GT3)" if x=="GT3" else "≤ 3 Members (LE3)")
+            inp_pstatus = st.selectbox("Parent Cohabitation", options=["T", "A"], format_func=lambda x: "Living Together (T)" if x=="T" else "Apart / Separated (A)")
+        with s_col4:
+            inp_reason = st.selectbox("Reason for School", options=["course", "reputation", "home", "other"])
+            inp_guardian = st.selectbox("Guardian", options=["mother", "father", "other"])
+
+        # Section B: Family Background
+        st.markdown("#### B. Family Background")
+        f_col1, f_col2, f_col3, f_col4 = st.columns(4)
+        with f_col1:
+            inp_medu = st.selectbox("Mother's Education (Medu)", options=[0, 1, 2, 3, 4], index=2,
+                                    format_func=lambda x: FEATURE_METADATA["Medu"]["options"][x])
+            inp_mjob = st.selectbox("Mother's Job (Mjob)", options=["teacher", "health", "services", "at_home", "other"], index=4)
+        with f_col2:
+            inp_fedu = st.selectbox("Father's Education (Fedu)", options=[0, 1, 2, 3, 4], index=2,
+                                    format_func=lambda x: FEATURE_METADATA["Fedu"]["options"][x])
+            inp_fjob = st.selectbox("Father's Job (Fjob)", options=["teacher", "health", "services", "at_home", "other"], index=4)
+        with f_col3:
+            inp_famrel = st.slider("Family Relationship Quality (1-5)", min_value=1, max_value=5, value=4)
+            inp_traveltime = st.slider("Commute Travel Time (1-4)", min_value=1, max_value=4, value=1)
+        with f_col4:
+            inp_famsup = st.selectbox("Family Educational Support", options=["yes", "no"], index=1)
+            inp_schoolsup = st.selectbox("School Support / Extra Classes", options=["no", "yes"], index=0)
+
+        # Section C: Academic Habits
+        st.markdown("#### C. Academic Information & Study Habits")
+        a_col1, a_col2, a_col3, a_col4 = st.columns(4)
+        with a_col1:
+            inp_studytime = st.slider("Weekly Study Time (1: <2h, 2: 2-5h, 3: 5-10h, 4: >10h)", min_value=1, max_value=4, value=2)
+            inp_failures = st.slider("Past Class Failures (0 to 4)", min_value=0, max_value=4, value=0)
+        with a_col2:
+            inp_paid = st.selectbox("Extra Paid Math Classes", options=["no", "yes"], index=0)
+            inp_higher = st.selectbox("Desire for Higher Education", options=["yes", "no"], index=0)
+        with a_col3:
+            inp_absences = st.slider("School Absences (0 to 93 days)", min_value=0, max_value=93, value=4)
+            inp_activities = st.selectbox("Extra-Curricular Activities", options=["yes", "no"], index=1)
+        with a_col4:
+            inp_nursery = st.selectbox("Attended Nursery School", options=["yes", "no"], index=0)
+            inp_internet = st.selectbox("Internet Access at Home", options=["yes", "no"], index=0)
+
+        # Section D: Lifestyle and Health
+        st.markdown("#### D. Lifestyle & Social Activities")
+        l_col1, l_col2, l_col3, l_col4 = st.columns(4)
+        with l_col1:
+            inp_freetime = st.slider("Free Time After School (1-5)", min_value=1, max_value=5, value=3)
+            inp_goout = st.slider("Going Out with Friends (1-5)", min_value=1, max_value=5, value=3)
+        with l_col2:
+            inp_dalc = st.slider("Weekday Alcohol (1: Very Low - 5: High)", min_value=1, max_value=5, value=1)
+            inp_walc = st.slider("Weekend Alcohol (1: Very Low - 5: High)", min_value=1, max_value=5, value=1)
+        with l_col3:
+            inp_health = st.slider("Current Health Status (1: Bad - 5: Good)", min_value=1, max_value=5, value=4)
+            inp_romantic = st.selectbox("In a Romantic Relationship", options=["no", "yes"], index=0)
+        with l_col4:
+            st.write("")
+
+        # Section E: Midterm Grades (Only if Experiment B)
+        if not is_exp_a:
+            st.markdown("#### E. Examination Grades (G1 & G2)")
+            g_col1, g_col2 = st.columns(2)
+            with g_col1:
+                inp_g1 = st.slider("Period 1 Exam Grade (G1: 0–20)", min_value=0, max_value=20, value=11)
+            with g_col2:
+                inp_g2 = st.slider("Period 2 Exam Grade (G2: 0–20)", min_value=0, max_value=20, value=11)
+
+        submitted = st.form_submit_button("🚀 Predict Final Mathematics Grade", width="stretch")
+
+    if submitted:
+        input_dict = {
+            "school": inp_school,
+            "sex": inp_sex,
+            "age": inp_age,
+            "address": inp_address,
+            "famsize": inp_famsize,
+            "Pstatus": inp_pstatus,
+            "Medu": inp_medu,
+            "Fedu": inp_fedu,
+            "Mjob": inp_mjob,
+            "Fjob": inp_fjob,
+            "reason": inp_reason,
+            "guardian": inp_guardian,
+            "traveltime": inp_traveltime,
+            "studytime": inp_studytime,
+            "failures": inp_failures,
+            "schoolsup": inp_schoolsup,
+            "famsup": inp_famsup,
+            "paid": inp_paid,
+            "activities": inp_activities,
+            "nursery": inp_nursery,
+            "higher": inp_higher,
+            "internet": inp_internet,
+            "romantic": inp_romantic,
+            "famrel": inp_famrel,
+            "freetime": inp_freetime,
+            "goout": inp_goout,
+            "Dalc": inp_dalc,
+            "Walc": inp_walc,
+            "health": inp_health,
+            "absences": inp_absences,
+        }
+
+        if not is_exp_a:
+            input_dict["G1"] = inp_g1
+            input_dict["G2"] = inp_g2
+
+        # Convert to single-row dataframe
+        input_df = pd.DataFrame([input_dict])
+
+        # Generate prediction
+        raw_pred = float(fitted_pipe.predict(input_df)[0])
+        clamped_pred = max(GRADE_MIN, min(GRADE_MAX, raw_pred))
+        clamped_note = ""
+        if raw_pred < 0:
+            clamped_note = f"(Raw model output was {raw_pred:.2f}; bounded to 0.0 minimum)"
+        elif raw_pred > 20:
+            clamped_note = f"(Raw model output was {raw_pred:.2f}; bounded to 20.0 maximum)"
+
+        label, color, desc = get_grade_classification(clamped_pred)
+
+        st.markdown(
+            f"""
+            <div class="pred-card">
+                <h3 style="color: #93C5FD; margin-top: 0;">Predicted Mathematics Grade (G3)</h3>
+                <div style="font-size: 3.2rem; font-weight: 800; color: #FFFFFF;">
+                    {clamped_pred:.2f} <span style="font-size: 1.5rem; color: #94A3B8;">/ 20.0</span>
+                </div>
+                <div style="font-size: 1.2rem; font-weight: 600; color: {color}; margin-top: 6px;">
+                    Academic Standing: {label}
+                </div>
+                <p style="color: #CBD5E1; margin-top: 8px; font-size: 0.95rem;">
+                    {desc} {clamped_note}
+                </p>
+                <div style="font-size: 0.85rem; color: #94A3B8; margin-top: 12px;">
+                    Algorithm: <strong>{chosen_model_name}</strong> | 
+                    Expected Error Margin (Test MAE): <strong>±{model_mae:.2f} points</strong>
+                </div>
+            </div>
+            """, unsafe_allow_html=True
+        )
+
+        st.progress(clamped_pred / 20.0)
+
+        # Contextual insights
+        st.subheader("💡 Key Academic Profile Drivers")
+        ins_col1, ins_col2 = st.columns(2)
+        with ins_col1:
+            st.markdown("##### 🟢 Favorable Indicators")
+            positives = []
+            if inp_studytime >= 3:
+                positives.append("High weekly study investment (≥ 5 hours/week).")
+            if inp_failures == 0:
+                positives.append("Clean academic record (0 past course failures).")
+            if inp_higher == "yes":
+                positives.append("Strong internal motivation to pursue university higher education.")
+            if inp_medu >= 3:
+                positives.append("High maternal education supporting academic encouragement.")
+            if not is_exp_a and inp_g2 >= 12:
+                positives.append(f"Strong second-period exam performance (G2 = {inp_g2}/20).")
+            if not positives:
+                positives.append("Steady baseline attendance.")
+            for p in positives:
+                st.markdown(f"- {p}")
+
+        with ins_col2:
+            st.markdown("##### 🟡 Areas for Attention / Risk Factors")
+            risks = []
+            if inp_failures > 0:
+                risks.append(f"History of {inp_failures} past academic failures (strong negative risk factor).")
+            if inp_absences > 12:
+                risks.append(f"High number of school absences ({inp_absences} classes missed).")
+            if inp_studytime == 1:
+                risks.append("Low weekly study time (< 2 hours/week).")
+            if inp_dalc >= 3 or inp_walc >= 4:
+                risks.append("Elevated alcohol consumption patterns affecting study focus.")
+            if not is_exp_a and inp_g2 < 10:
+                risks.append(f"Low second-period exam grade (G2 = {inp_g2}/20) requires immediate tutoring.")
+            if not risks:
+                risks.append("No major academic risk factors detected.")
+            for r in risks:
+                st.markdown(f"- {r}")
+
+        st.caption("Disclaimer: This tool offers formative data-driven predictions. Individual learning trajectories can always improve with dedication and academic mentorship.")
+
+# -------------------------------------------------------------
+# Section 8: Actual vs Predicted Diagnostics
+# -------------------------------------------------------------
+elif navigation_selection.startswith("8."):
+    st.title("📉 Actual vs Predicted Diagnostics")
+    st.markdown(
+        """
+        Evaluate model prediction accuracy and inspect residual error distributions across test students.
+        """
+    )
+
+    diag_exp = st.selectbox(
+        "Choose Experiment for Diagnostics:",
+        ["Experiment A: Early Prediction (Without G1/G2)", "Experiment B: Grade-Based (With G1/G2)"]
+    )
+    is_exp_a = "Experiment A" in diag_exp
+
+    model_options = [
+        "Linear Regression",
+        "Random Forest Regressor",
+        "Gradient Boosting Regressor",
+        "Decision Tree Regressor",
+        "Support Vector Regression (SVR)",
+        "K-Nearest Neighbors"
+    ]
+    diag_model = st.selectbox("Choose Model for Residual Analysis:", model_options)
+
+    exp_data = get_cached_experiment_a(df) if is_exp_a else get_cached_experiment_b(df)
+    m_info = exp_data["results"][diag_model]
+    y_test = exp_data["y_test"]
+    y_test_pred = m_info["y_test_pred"]
+    residuals = m_info["residuals"]
+
+    st.markdown(f"### Performance Summary: {diag_model}")
+    d_col1, d_col2, d_col3, d_col4 = st.columns(4)
+    d_col1.metric("MAE (Test Error)", f"{m_info['MAE']:.2f}")
+    d_col2.metric("RMSE (Test)", f"{m_info['RMSE']:.2f}")
+    d_col3.metric("R² Score", f"{m_info['R2']:.3f}")
+    d_col4.metric("5-Fold CV MAE", f"{m_info['CV_MAE']:.2f}")
+
+    st.divider()
+
+    st.subheader("1. Actual vs Predicted Scatter Plot")
+    fig_act_pred = plot_actual_vs_predicted(y_test, y_test_pred, diag_model)
+    st.plotly_chart(fig_act_pred, width="stretch")
+
+    d_chart1, d_chart2 = st.columns(2)
+    with d_chart1:
+        st.subheader("2. Residual Error Distribution")
+        fig_res_dist = plot_residuals_distribution(residuals, diag_model)
+        st.plotly_chart(fig_res_dist, width="stretch")
+
+    with d_chart2:
+        st.subheader("3. Residuals vs Predicted Values")
+        fig_res_pred = plot_residuals_vs_predicted(y_test_pred, residuals, diag_model)
+        st.plotly_chart(fig_res_pred, width="stretch")
+
+    st.markdown("### 🔍 Model Diagnostic Findings & Error Analysis")
+    st.markdown(
+        """
+        - **Symmetry of Residuals:** For passing students (G3 ≥ 10), residual errors are clustered tightly around 0, 
+          indicating unbiased predictions.
+        - **The Zero-Grade Dropout Anomaly:** The largest residuals occur for students whose actual grade was **0**. 
+          Because these students often had decent attendance or homework marks before abandoning the final exam, 
+          pure regression models predict a score between 6 and 10, producing an error of +6 to +10 on those specific rows.
+        - **Heteroscedasticity:** Residual spread is relatively uniform across passing grades, confirming good stability.
+        """
+    )
+
+# -------------------------------------------------------------
+# Section 9: Project Information & Academic Viva Guide
+# -------------------------------------------------------------
+elif navigation_selection.startswith("9."):
+    st.title("📚 Project Information & Academic Viva Guide")
+    st.markdown(
+        """
+        Comprehensive project documentation, mathematical formulations, and viva voce preparation 
+        tailored for undergraduate Computer Science & Engineering (CSE) academic evaluation.
+        """
+    )
+
+    st.markdown("### 🎓 Academic Project Overview")
+    st.markdown(
+        """
+        - **Project Title:** Student Academic Performance Prediction Using Machine Learning
+        - **Target Discipline:** CSE / Machine Learning & Data Mining Lab
+        - **Dataset Source:** UCI Machine Learning Repository (Cortez and Silva, 2008)
+        - **Course Subject:** Secondary School Mathematics
+        - **Target Variable:** Final Mathematics Grade (`G3`), 0–20 point scale
+        """
+    )
+
+    st.divider()
+
+    st.markdown("### 🔬 Experimental Framework")
+    st.markdown(
+        """
+        This project formalizes student performance prediction as a **supervised regression task** 
+        under two contrasting real-world educational paradigms:
+        
+        1. **Experiment A (Early Proactive Intervention):**
+           - **Input Features:** 30 features (Demographic, Family, Social, Study Habits, Absences).
+           - **Excluded Features:** `G1`, `G2`, `G3`.
+           - **Use Case:** Screen incoming students at the beginning of the semester to flag high-risk 
+             candidates before midterm tests take place.
+        
+        2. **Experiment B (Midterm Performance Tracking):**
+           - **Input Features:** 32 features (All attributes including `G1` and `G2`).
+           - **Excluded Feature:** `G3`.
+           - **Use Case:** Generate precise end-of-term grade forecasts once midterm examination results are recorded.
+        """
+    )
+
+    st.divider()
+
+    st.markdown("### 📐 Mathematical Formulation of Algorithms")
+    with st.expander("1. Ordinary Least Squares & Ridge Linear Regression"):
+        st.latex(r"\hat{y} = \beta_0 + \sum_{j=1}^{p} \beta_j X_j")
+        st.latex(r"\min_{\beta} \sum_{i=1}^{n} (y_i - \hat{y}_i)^2 + \lambda \sum_{j=1}^{p} \beta_j^2")
+        st.markdown("Linear models seek the optimal linear combination of weights that minimizes sum of squared residuals.")
+
+    with st.expander("2. Decision Tree & Random Forest Ensemble"):
+        st.latex(r"\text{MSE}(R_m) = \frac{1}{|R_m|} \sum_{i \in R_m} (y_i - \bar{y}_m)^2")
+        st.latex(r"\hat{y}_{\text{RF}} = \frac{1}{B} \sum_{b=1}^{B} T_b(X)")
+        st.markdown("Random Forests construct an ensemble of de-correlated decision trees using bootstrap aggregating (bagging) and random feature subsets.")
+
+    with st.expander("3. Gradient Boosting Regressor"):
+        st.latex(r"F_m(x) = F_{m-1}(x) + \gamma_m h_m(x)")
+        st.markdown("Sequentially builds shallow regression trees where each tree fits the negative gradient (pseudo-residuals) of the loss function.")
+
+    with st.expander("4. Support Vector Regression (SVR)"):
+        st.latex(r"\min_{w, b} \frac{1}{2} ||w||^2 + C \sum_{i=1}^{n} (\xi_i + \xi_i^*)")
+        st.markdown("Finds a hyperplane within an epsilon-insensitive tube (|y - f(x)| <= epsilon) using RBF kernel.")
+
+    with st.expander("5. K-Nearest Neighbors (KNN)"):
+        st.latex(r"d(x, x') = \sqrt{\sum_{j=1}^{p} (x_j - x'_j)^2}")
+        st.markdown("Predicts the target via distance-weighted average of the K closest training instances in standardized Euclidean space.")
+
+    st.divider()
+
+    st.markdown("### 🎤 CSE Undergraduate Viva Voce Q&A Guide")
+    viva_q1 = st.expander("Q1: Why did you split the project into Experiment A and Experiment B?")
+    viva_q1.markdown(
+        """
+        **Answer:** In educational data mining, predicting performance at the beginning of the academic semester 
+        (when no exam grades exist) is practically different from predicting after midterm examinations. 
+        Experiment A tests how much predictive power socio-demographics, study habits, and attendance have alone. 
+        Experiment B demonstrates how incorporating continuous assessments (G1 and G2) drastically improves accuracy (R² from ~0.20 to ~0.83).
+        """
+    )
+
+    viva_q2 = st.expander("Q2: How did you ensure data leakage was avoided during preprocessing?")
+    viva_q2.markdown(
+        """
+        **Answer:** We performed the train-test split (80/20) first. Then, all preprocessing transformers 
+        (`StandardScaler` and `OneHotEncoder`) were fitted strictly on `X_train`. When transforming `X_test`, 
+        we applied the pre-fitted parameters without recalculating means or standard deviations.
+        """
+    )
+
+    viva_q3 = st.expander("Q3: Why does Linear Regression or Gradient Boosting struggle on students with G3 = 0?")
+    viva_q3.markdown(
+        """
+        **Answer:** In Portuguese schools, a final grade of 0 usually indicates that a student dropped out or missed the 
+        final exam, rather than answering all questions incorrectly. Their previous coursework and attendance may have been 
+        average, creating an anomalous zero-inflation that continuous regression models naturally predict as a moderate grade (6–10).
+        """
+    )
+
+    viva_q4 = st.expander("Q4: Why does correlation not imply causation in student performance?")
+    viva_q4.markdown(
+        """
+        **Answer:** Correlation measures statistical association between variables. For example, high parental education 
+        correlates with higher student grades, but simply forcing a parent to earn a diploma will not instantaneously alter 
+        a student's mathematics capability without other confounding mechanisms (access to resources, study time, support).
+        """
+    )
+
+    st.divider()
+    st.markdown(
+        """
+        **Reference Citation:**
+        Cortez, P., & Silva, A. (2008). *Using Data Mining to Predict Secondary School Student Performance*. 
+        In Proceedings of the 5th Annual Future Business Technology Conference (FUBUTEC 2008), pp. 5-12, Porto, Portugal. 
+        EUROSIS, ISBN 978-9077381-39-7.
+        """
+    )
+
+# -------------------------------------------------------------
+# Footer
+# -------------------------------------------------------------
+st.markdown("---")
+st.markdown(
+    "<div style='text-align: center; color: #94A3B8; font-size: 0.85rem;'>"
+    "Student Academic Performance Prediction System | CSE Undergraduate Machine Learning Project<br>"
+    "Developed with Python, Pandas, Scikit-learn, Plotly & Streamlit"
+    "</div>",
+    unsafe_allow_html=True
+)

@@ -1,0 +1,17 @@
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Environment & Vercel local state
+.env
+.env.local
+.vercel/
+node_modules/
+
+# Keep authentic dataset & trained models tracked for Vercel deployment!
+!data/student-mat.csv
+!saved_models/

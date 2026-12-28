@@ -1,0 +1,1390 @@
+{
+  "A": {
+    "Linear Regression": {
+      "method": "Standardized Coefficient Magnitude (|\u03b2|)",
+      "top_features": [
+        {
+          "rank": 1,
+          "feature": "higher_yes",
+          "importance": 1.75088,
+          "relative_pct": 7.28
+        },
+        {
+          "rank": 2,
+          "feature": "sex_M",
+          "importance": 1.495911,
+          "relative_pct": 6.22
+        },
+        {
+          "rank": 3,
+          "feature": "failures",
+          "importance": 1.361698,
+          "relative_pct": 5.66
+        },
+        {
+          "rank": 4,
+          "feature": "famsup_yes",
+          "importance": 1.256432,
+          "relative_pct": 5.22
+        },
+        {
+          "rank": 5,
+          "feature": "Mjob_teacher",
+          "importance": 1.192463,
+          "relative_pct": 4.96
+        },
+        {
+          "rank": 6,
+          "feature": "Mjob_health",
+          "importance": 1.038329,
+          "relative_pct": 4.32
+        },
+        {
+          "rank": 7,
+          "feature": "romantic_yes",
+          "importance": 1.016167,
+          "relative_pct": 4.22
+        },
+        {
+          "rank": 8,
+          "feature": "schoolsup_yes",
+          "importance": 0.91547,
+          "relative_pct": 3.81
+        },
+        {
+          "rank": 9,
+          "feature": "Fjob_teacher",
+          "importance": 0.891945,
+          "relative_pct": 3.71
+        },
+        {
+          "rank": 10,
+          "feature": "paid_yes",
+          "importance": 0.770306,
+          "relative_pct": 3.2
+        }
+      ],
+      "grouped_features": [
+        {
+          "base_feature": "Mjob",
+          "cumulative_importance": 2.230792,
+          "importance_pct": 19.08
+        },
+        {
+          "base_feature": "higher",
+          "cumulative_importance": 1.75088,
+          "importance_pct": 14.98
+        },
+        {
+          "base_feature": "sex",
+          "cumulative_importance": 1.495911,
+          "importance_pct": 12.8
+        },
+        {
+          "base_feature": "failures",
+          "cumulative_importance": 1.361698,
+          "importance_pct": 11.65
+        },
+        {
+          "base_feature": "famsup",
+          "cumulative_importance": 1.256432,
+          "importance_pct": 10.75
+        },
+        {
+          "base_feature": "romantic",
+          "cumulative_importance": 1.016167,
+          "importance_pct": 8.69
+        },
+        {
+          "base_feature": "schoolsup",
+          "cumulative_importance": 0.91547,
+          "importance_pct": 7.83
+        },
+        {
+          "base_feature": "Fjob",
+          "cumulative_importance": 0.891945,
+          "importance_pct": 7.63
+        },
+        {
+          "base_feature": "paid",
+          "cumulative_importance": 0.770306,
+          "importance_pct": 6.59
+        }
+      ]
+    },
+    "Decision Tree Regressor": {
+      "method": "Tree Impurity Reduction (Gini/MSE)",
+      "top_features": [
+        {
+          "rank": 1,
+          "feature": "absences",
+          "importance": 0.344187,
+          "relative_pct": 34.42
+        },
+        {
+          "rank": 2,
+          "feature": "failures",
+          "importance": 0.253648,
+          "relative_pct": 25.36
+        },
+        {
+          "rank": 3,
+          "feature": "health",
+          "importance": 0.118099,
+          "relative_pct": 11.81
+        },
+        {
+          "rank": 4,
+          "feature": "goout",
+          "importance": 0.061222,
+          "relative_pct": 6.12
+        },
+        {
+          "rank": 5,
+          "feature": "schoolsup_yes",
+          "importance": 0.047808,
+          "relative_pct": 4.78
+        },
+        {
+          "rank": 6,
+          "feature": "studytime",
+          "importance": 0.046664,
+          "relative_pct": 4.67
+        },
+        {
+          "rank": 7,
+          "feature": "Walc",
+          "importance": 0.042844,
+          "relative_pct": 4.28
+        },
+        {
+          "rank": 8,
+          "feature": "Mjob_services",
+          "importance": 0.017821,
+          "relative_pct": 1.78
+        },
+        {
+          "rank": 9,
+          "feature": "Medu",
+          "importance": 0.017549,
+          "relative_pct": 1.75
+        },
+        {
+          "rank": 10,
+          "feature": "Fedu",
+          "importance": 0.01449,
+          "relative_pct": 1.45
+        }
+      ],
+      "grouped_features": [
+        {
+          "base_feature": "absences",
+          "cumulative_importance": 0.344187,
+          "importance_pct": 35.69
+        },
+        {
+          "base_feature": "failures",
+          "cumulative_importance": 0.253648,
+          "importance_pct": 26.3
+        },
+        {
+          "base_feature": "health",
+          "cumulative_importance": 0.118099,
+          "importance_pct": 12.25
+        },
+        {
+          "base_feature": "goout",
+          "cumulative_importance": 0.061222,
+          "importance_pct": 6.35
+        },
+        {
+          "base_feature": "schoolsup",
+          "cumulative_importance": 0.047808,
+          "importance_pct": 4.96
+        },
+        {
+          "base_feature": "studytime",
+          "cumulative_importance": 0.046664,
+          "importance_pct": 4.84
+        },
+        {
+          "base_feature": "Walc",
+          "cumulative_importance": 0.042844,
+          "importance_pct": 4.44
+        },
+        {
+          "base_feature": "Mjob",
+          "cumulative_importance": 0.017821,
+          "importance_pct": 1.85
+        },
+        {
+          "base_feature": "Medu",
+          "cumulative_importance": 0.017549,
+          "importance_pct": 1.82
+        },
+        {
+          "base_feature": "Fedu",
+          "cumulative_importance": 0.01449,
+          "importance_pct": 1.5
+        }
+      ]
+    },
+    "Random Forest Regressor": {
+      "method": "Tree Impurity Reduction (Gini/MSE)",
+      "top_features": [
+        {
+          "rank": 1,
+          "feature": "absences",
+          "importance": 0.24113,
+          "relative_pct": 24.11
+        },
+        {
+          "rank": 2,
+          "feature": "failures",
+          "importance": 0.202051,
+          "relative_pct": 20.21
+        },
+        {
+          "rank": 3,
+          "feature": "health",
+          "importance": 0.049406,
+          "relative_pct": 4.94
+        },
+        {
+          "rank": 4,
+          "feature": "goout",
+          "importance": 0.042283,
+          "relative_pct": 4.23
+        },
+        {
+          "rank": 5,
+          "feature": "age",
+          "importance": 0.033543,
+          "relative_pct": 3.35
+        },
+        {
+          "rank": 6,
+          "feature": "studytime",
+          "importance": 0.029219,
+          "relative_pct": 2.92
+        },
+        {
+          "rank": 7,
+          "feature": "freetime",
+          "importance": 0.023587,
+          "relative_pct": 2.36
+        },
+        {
+          "rank": 8,
+          "feature": "traveltime",
+          "importance": 0.023476,
+          "relative_pct": 2.35
+        },
+        {
+          "rank": 9,
+          "feature": "higher_yes",
+          "importance": 0.02286,
+          "relative_pct": 2.29
+        },
+        {
+          "rank": 10,
+          "feature": "Fedu",
+          "importance": 0.022327,
+          "relative_pct": 2.23
+        }
+      ],
+      "grouped_features": [
+        {
+          "base_feature": "absences",
+          "cumulative_importance": 0.24113,
+          "importance_pct": 34.95
+        },
+        {
+          "base_feature": "failures",
+          "cumulative_importance": 0.202051,
+          "importance_pct": 29.29
+        },
+        {
+          "base_feature": "health",
+          "cumulative_importance": 0.049406,
+          "importance_pct": 7.16
+        },
+        {
+          "base_feature": "goout",
+          "cumulative_importance": 0.042283,
+          "importance_pct": 6.13
+        },
+        {
+          "base_feature": "age",
+          "cumulative_importance": 0.033543,
+          "importance_pct": 4.86
+        },
+        {
+          "base_feature": "studytime",
+          "cumulative_importance": 0.029219,
+          "importance_pct": 4.24
+        },
+        {
+          "base_feature": "freetime",
+          "cumulative_importance": 0.023587,
+          "importance_pct": 3.42
+        },
+        {
+          "base_feature": "traveltime",
+          "cumulative_importance": 0.023476,
+          "importance_pct": 3.4
+        },
+        {
+          "base_feature": "higher",
+          "cumulative_importance": 0.02286,
+          "importance_pct": 3.31
+        },
+        {
+          "base_feature": "Fedu",
+          "cumulative_importance": 0.022327,
+          "importance_pct": 3.24
+        }
+      ]
+    },
+    "K-Nearest Neighbors": {
+      "method": "Permutation Importance (MAE Increase)",
+      "top_features": [
+        {
+          "rank": 1,
+          "feature": "failures",
+          "importance": 0.309239,
+          "relative_pct": 18.89
+        },
+        {
+          "rank": 2,
+          "feature": "Medu",
+          "importance": 0.268486,
+          "relative_pct": 16.4
+        },
+        {
+          "rank": 3,
+          "feature": "guardian",
+          "importance": 0.141789,
+          "relative_pct": 8.66
+        },
+        {
+          "rank": 4,
+          "feature": "goout",
+          "importance": 0.117785,
+          "relative_pct": 7.2
+        },
+        {
+          "rank": 5,
+          "feature": "paid",
+          "importance": 0.092276,
+          "relative_pct": 5.64
+        },
+        {
+          "rank": 6,
+          "feature": "Mjob",
+          "importance": 0.091533,
+          "relative_pct": 5.59
+        },
+        {
+          "rank": 7,
+          "feature": "freetime",
+          "importance": 0.084593,
+          "relative_pct": 5.17
+        },
+        {
+          "rank": 8,
+          "feature": "age",
+          "importance": 0.060356,
+          "relative_pct": 3.69
+        },
+        {
+          "rank": 9,
+          "feature": "Dalc",
+          "importance": 0.055946,
+          "relative_pct": 3.42
+        },
+        {
+          "rank": 10,
+          "feature": "sex",
+          "importance": 0.055688,
+          "relative_pct": 3.4
+        }
+      ],
+      "grouped_features": [
+        {
+          "base_feature": "failures",
+          "cumulative_importance": 0.309239,
+          "importance_pct": 24.2
+        },
+        {
+          "base_feature": "Medu",
+          "cumulative_importance": 0.268486,
+          "importance_pct": 21.01
+        },
+        {
+          "base_feature": "guardian",
+          "cumulative_importance": 0.141789,
+          "importance_pct": 11.1
+        },
+        {
+          "base_feature": "goout",
+          "cumulative_importance": 0.117785,
+          "importance_pct": 9.22
+        },
+        {
+          "base_feature": "paid",
+          "cumulative_importance": 0.092276,
+          "importance_pct": 7.22
+        },
+        {
+          "base_feature": "Mjob",
+          "cumulative_importance": 0.091533,
+          "importance_pct": 7.16
+        },
+        {
+          "base_feature": "freetime",
+          "cumulative_importance": 0.084593,
+          "importance_pct": 6.62
+        },
+        {
+          "base_feature": "age",
+          "cumulative_importance": 0.060356,
+          "importance_pct": 4.72
+        },
+        {
+          "base_feature": "Dalc",
+          "cumulative_importance": 0.055946,
+          "importance_pct": 4.38
+        },
+        {
+          "base_feature": "sex",
+          "cumulative_importance": 0.055688,
+          "importance_pct": 4.36
+        }
+      ]
+    },
+    "Support Vector Regression (SVR)": {
+      "method": "Permutation Importance (MAE Increase)",
+      "top_features": [
+        {
+          "rank": 1,
+          "feature": "failures",
+          "importance": 0.314734,
+          "relative_pct": 32.45
+        },
+        {
+          "rank": 2,
+          "feature": "goout",
+          "importance": 0.13093,
+          "relative_pct": 13.5
+        },
+        {
+          "rank": 3,
+          "feature": "Medu",
+          "importance": 0.124576,
+          "relative_pct": 12.85
+        },
+        {
+          "rank": 4,
+          "feature": "age",
+          "importance": 0.096896,
+          "relative_pct": 9.99
+        },
+        {
+          "rank": 5,
+          "feature": "sex",
+          "importance": 0.044921,
+          "relative_pct": 4.63
+        },
+        {
+          "rank": 6,
+          "feature": "Walc",
+          "importance": 0.042738,
+          "relative_pct": 4.41
+        },
+        {
+          "rank": 7,
+          "feature": "Mjob",
+          "importance": 0.038813,
+          "relative_pct": 4.0
+        },
+        {
+          "rank": 8,
+          "feature": "schoolsup",
+          "importance": 0.037616,
+          "relative_pct": 3.88
+        },
+        {
+          "rank": 9,
+          "feature": "Dalc",
+          "importance": 0.03474,
+          "relative_pct": 3.58
+        },
+        {
+          "rank": 10,
+          "feature": "freetime",
+          "importance": 0.031625,
+          "relative_pct": 3.26
+        }
+      ],
+      "grouped_features": [
+        {
+          "base_feature": "failures",
+          "cumulative_importance": 0.314734,
+          "importance_pct": 35.06
+        },
+        {
+          "base_feature": "goout",
+          "cumulative_importance": 0.13093,
+          "importance_pct": 14.59
+        },
+        {
+          "base_feature": "Medu",
+          "cumulative_importance": 0.124576,
+          "importance_pct": 13.88
+        },
+        {
+          "base_feature": "age",
+          "cumulative_importance": 0.096896,
+          "importance_pct": 10.8
+        },
+        {
+          "base_feature": "sex",
+          "cumulative_importance": 0.044921,
+          "importance_pct": 5.0
+        },
+        {
+          "base_feature": "Walc",
+          "cumulative_importance": 0.042738,
+          "importance_pct": 4.76
+        },
+        {
+          "base_feature": "Mjob",
+          "cumulative_importance": 0.038813,
+          "importance_pct": 4.32
+        },
+        {
+          "base_feature": "schoolsup",
+          "cumulative_importance": 0.037616,
+          "importance_pct": 4.19
+        },
+        {
+          "base_feature": "Dalc",
+          "cumulative_importance": 0.03474,
+          "importance_pct": 3.87
+        },
+        {
+          "base_feature": "freetime",
+          "cumulative_importance": 0.031625,
+          "importance_pct": 3.52
+        }
+      ]
+    },
+    "Gradient Boosting Regressor": {
+      "method": "Tree Impurity Reduction (Gini/MSE)",
+      "top_features": [
+        {
+          "rank": 1,
+          "feature": "absences",
+          "importance": 0.228712,
+          "relative_pct": 22.87
+        },
+        {
+          "rank": 2,
+          "feature": "failures",
+          "importance": 0.158527,
+          "relative_pct": 15.85
+        },
+        {
+          "rank": 3,
+          "feature": "health",
+          "importance": 0.0546,
+          "relative_pct": 5.46
+        },
+        {
+          "rank": 4,
+          "feature": "studytime",
+          "importance": 0.042155,
+          "relative_pct": 4.22
+        },
+        {
+          "rank": 5,
+          "feature": "age",
+          "importance": 0.035967,
+          "relative_pct": 3.6
+        },
+        {
+          "rank": 6,
+          "feature": "goout",
+          "importance": 0.035562,
+          "relative_pct": 3.56
+        },
+        {
+          "rank": 7,
+          "feature": "traveltime",
+          "importance": 0.034326,
+          "relative_pct": 3.43
+        },
+        {
+          "rank": 8,
+          "feature": "higher_yes",
+          "importance": 0.027868,
+          "relative_pct": 2.79
+        },
+        {
+          "rank": 9,
+          "feature": "schoolsup_yes",
+          "importance": 0.027596,
+          "relative_pct": 2.76
+        },
+        {
+          "rank": 10,
+          "feature": "Walc",
+          "importance": 0.024515,
+          "relative_pct": 2.45
+        }
+      ],
+      "grouped_features": [
+        {
+          "base_feature": "absences",
+          "cumulative_importance": 0.228712,
+          "importance_pct": 34.14
+        },
+        {
+          "base_feature": "failures",
+          "cumulative_importance": 0.158527,
+          "importance_pct": 23.67
+        },
+        {
+          "base_feature": "health",
+          "cumulative_importance": 0.0546,
+          "importance_pct": 8.15
+        },
+        {
+          "base_feature": "studytime",
+          "cumulative_importance": 0.042155,
+          "importance_pct": 6.29
+        },
+        {
+          "base_feature": "age",
+          "cumulative_importance": 0.035967,
+          "importance_pct": 5.37
+        },
+        {
+          "base_feature": "goout",
+          "cumulative_importance": 0.035562,
+          "importance_pct": 5.31
+        },
+        {
+          "base_feature": "traveltime",
+          "cumulative_importance": 0.034326,
+          "importance_pct": 5.12
+        },
+        {
+          "base_feature": "higher",
+          "cumulative_importance": 0.027868,
+          "importance_pct": 4.16
+        },
+        {
+          "base_feature": "schoolsup",
+          "cumulative_importance": 0.027596,
+          "importance_pct": 4.12
+        },
+        {
+          "base_feature": "Walc",
+          "cumulative_importance": 0.024515,
+          "importance_pct": 3.66
+        }
+      ]
+    }
+  },
+  "B": {
+    "Linear Regression": {
+      "method": "Standardized Coefficient Magnitude (|\u03b2|)",
+      "top_features": [
+        {
+          "rank": 1,
+          "feature": "G2",
+          "importance": 3.591629,
+          "relative_pct": 27.44
+        },
+        {
+          "rank": 2,
+          "feature": "schoolsup_yes",
+          "importance": 0.785652,
+          "relative_pct": 6.0
+        },
+        {
+          "rank": 3,
+          "feature": "G1",
+          "importance": 0.679919,
+          "relative_pct": 5.2
+        },
+        {
+          "rank": 4,
+          "feature": "activities_yes",
+          "importance": 0.5175,
+          "relative_pct": 3.95
+        },
+        {
+          "rank": 5,
+          "feature": "reason_home",
+          "importance": 0.479745,
+          "relative_pct": 3.67
+        },
+        {
+          "rank": 6,
+          "feature": "absences",
+          "importance": 0.467462,
+          "relative_pct": 3.57
+        },
+        {
+          "rank": 7,
+          "feature": "reason_other",
+          "importance": 0.437128,
+          "relative_pct": 3.34
+        },
+        {
+          "rank": 8,
+          "feature": "Fjob_health",
+          "importance": 0.416316,
+          "relative_pct": 3.18
+        },
+        {
+          "rank": 9,
+          "feature": "romantic_yes",
+          "importance": 0.390353,
+          "relative_pct": 2.98
+        },
+        {
+          "rank": 10,
+          "feature": "higher_yes",
+          "importance": 0.375377,
+          "relative_pct": 2.87
+        }
+      ],
+      "grouped_features": [
+        {
+          "base_feature": "G2",
+          "cumulative_importance": 3.591629,
+          "importance_pct": 44.12
+        },
+        {
+          "base_feature": "reason",
+          "cumulative_importance": 0.916873,
+          "importance_pct": 11.26
+        },
+        {
+          "base_feature": "schoolsup",
+          "cumulative_importance": 0.785652,
+          "importance_pct": 9.65
+        },
+        {
+          "base_feature": "G1",
+          "cumulative_importance": 0.679919,
+          "importance_pct": 8.35
+        },
+        {
+          "base_feature": "activities",
+          "cumulative_importance": 0.5175,
+          "importance_pct": 6.36
+        },
+        {
+          "base_feature": "absences",
+          "cumulative_importance": 0.467462,
+          "importance_pct": 5.74
+        },
+        {
+          "base_feature": "Fjob",
+          "cumulative_importance": 0.416316,
+          "importance_pct": 5.11
+        },
+        {
+          "base_feature": "romantic",
+          "cumulative_importance": 0.390353,
+          "importance_pct": 4.79
+        },
+        {
+          "base_feature": "higher",
+          "cumulative_importance": 0.375377,
+          "importance_pct": 4.61
+        }
+      ]
+    },
+    "Decision Tree Regressor": {
+      "method": "Tree Impurity Reduction (Gini/MSE)",
+      "top_features": [
+        {
+          "rank": 1,
+          "feature": "G2",
+          "importance": 0.780991,
+          "relative_pct": 78.1
+        },
+        {
+          "rank": 2,
+          "feature": "absences",
+          "importance": 0.163171,
+          "relative_pct": 16.32
+        },
+        {
+          "rank": 3,
+          "feature": "reason_home",
+          "importance": 0.036507,
+          "relative_pct": 3.65
+        },
+        {
+          "rank": 4,
+          "feature": "age",
+          "importance": 0.007374,
+          "relative_pct": 0.74
+        },
+        {
+          "rank": 5,
+          "feature": "Fjob_other",
+          "importance": 0.003857,
+          "relative_pct": 0.39
+        },
+        {
+          "rank": 6,
+          "feature": "goout",
+          "importance": 0.003712,
+          "relative_pct": 0.37
+        },
+        {
+          "rank": 7,
+          "feature": "Walc",
+          "importance": 0.0032,
+          "relative_pct": 0.32
+        },
+        {
+          "rank": 8,
+          "feature": "guardian_father",
+          "importance": 0.00062,
+          "relative_pct": 0.06
+        },
+        {
+          "rank": 9,
+          "feature": "G1",
+          "importance": 0.000434,
+          "relative_pct": 0.04
+        },
+        {
+          "rank": 10,
+          "feature": "reason_reputation",
+          "importance": 0.000108,
+          "relative_pct": 0.01
+        }
+      ],
+      "grouped_features": [
+        {
+          "base_feature": "G2",
+          "cumulative_importance": 0.780991,
+          "importance_pct": 78.1
+        },
+        {
+          "base_feature": "absences",
+          "cumulative_importance": 0.163171,
+          "importance_pct": 16.32
+        },
+        {
+          "base_feature": "reason",
+          "cumulative_importance": 0.036615,
+          "importance_pct": 3.66
+        },
+        {
+          "base_feature": "age",
+          "cumulative_importance": 0.007374,
+          "importance_pct": 0.74
+        },
+        {
+          "base_feature": "Fjob",
+          "cumulative_importance": 0.003857,
+          "importance_pct": 0.39
+        },
+        {
+          "base_feature": "goout",
+          "cumulative_importance": 0.003712,
+          "importance_pct": 0.37
+        },
+        {
+          "base_feature": "Walc",
+          "cumulative_importance": 0.0032,
+          "importance_pct": 0.32
+        },
+        {
+          "base_feature": "guardian",
+          "cumulative_importance": 0.00062,
+          "importance_pct": 0.06
+        },
+        {
+          "base_feature": "G1",
+          "cumulative_importance": 0.000434,
+          "importance_pct": 0.04
+        }
+      ]
+    },
+    "Random Forest Regressor": {
+      "method": "Tree Impurity Reduction (Gini/MSE)",
+      "top_features": [
+        {
+          "rank": 1,
+          "feature": "G2",
+          "importance": 0.803987,
+          "relative_pct": 80.4
+        },
+        {
+          "rank": 2,
+          "feature": "absences",
+          "importance": 0.117533,
+          "relative_pct": 11.75
+        },
+        {
+          "rank": 3,
+          "feature": "reason_home",
+          "importance": 0.01715,
+          "relative_pct": 1.71
+        },
+        {
+          "rank": 4,
+          "feature": "age",
+          "importance": 0.009784,
+          "relative_pct": 0.98
+        },
+        {
+          "rank": 5,
+          "feature": "G1",
+          "importance": 0.004432,
+          "relative_pct": 0.44
+        },
+        {
+          "rank": 6,
+          "feature": "health",
+          "importance": 0.004153,
+          "relative_pct": 0.42
+        },
+        {
+          "rank": 7,
+          "feature": "romantic_yes",
+          "importance": 0.004123,
+          "relative_pct": 0.41
+        },
+        {
+          "rank": 8,
+          "feature": "reason_course",
+          "importance": 0.003861,
+          "relative_pct": 0.39
+        },
+        {
+          "rank": 9,
+          "feature": "guardian_mother",
+          "importance": 0.003607,
+          "relative_pct": 0.36
+        },
+        {
+          "rank": 10,
+          "feature": "activities_yes",
+          "importance": 0.003163,
+          "relative_pct": 0.32
+        }
+      ],
+      "grouped_features": [
+        {
+          "base_feature": "G2",
+          "cumulative_importance": 0.803987,
+          "importance_pct": 82.73
+        },
+        {
+          "base_feature": "absences",
+          "cumulative_importance": 0.117533,
+          "importance_pct": 12.09
+        },
+        {
+          "base_feature": "reason",
+          "cumulative_importance": 0.021011,
+          "importance_pct": 2.16
+        },
+        {
+          "base_feature": "age",
+          "cumulative_importance": 0.009784,
+          "importance_pct": 1.01
+        },
+        {
+          "base_feature": "G1",
+          "cumulative_importance": 0.004432,
+          "importance_pct": 0.46
+        },
+        {
+          "base_feature": "health",
+          "cumulative_importance": 0.004153,
+          "importance_pct": 0.43
+        },
+        {
+          "base_feature": "romantic",
+          "cumulative_importance": 0.004123,
+          "importance_pct": 0.42
+        },
+        {
+          "base_feature": "guardian",
+          "cumulative_importance": 0.003607,
+          "importance_pct": 0.37
+        },
+        {
+          "base_feature": "activities",
+          "cumulative_importance": 0.003163,
+          "importance_pct": 0.33
+        }
+      ]
+    },
+    "K-Nearest Neighbors": {
+      "method": "Permutation Importance (MAE Increase)",
+      "top_features": [
+        {
+          "rank": 1,
+          "feature": "G1",
+          "importance": 0.884451,
+          "relative_pct": 35.3
+        },
+        {
+          "rank": 2,
+          "feature": "G2",
+          "importance": 0.85005,
+          "relative_pct": 33.93
+        },
+        {
+          "rank": 3,
+          "feature": "goout",
+          "importance": 0.096746,
+          "relative_pct": 3.86
+        },
+        {
+          "rank": 4,
+          "feature": "failures",
+          "importance": 0.096614,
+          "relative_pct": 3.86
+        },
+        {
+          "rank": 5,
+          "feature": "Medu",
+          "importance": 0.096017,
+          "relative_pct": 3.83
+        },
+        {
+          "rank": 6,
+          "feature": "Walc",
+          "importance": 0.095674,
+          "relative_pct": 3.82
+        },
+        {
+          "rank": 7,
+          "feature": "traveltime",
+          "importance": 0.079664,
+          "relative_pct": 3.18
+        },
+        {
+          "rank": 8,
+          "feature": "paid",
+          "importance": 0.040682,
+          "relative_pct": 1.62
+        },
+        {
+          "rank": 9,
+          "feature": "age",
+          "importance": 0.037134,
+          "relative_pct": 1.48
+        },
+        {
+          "rank": 10,
+          "feature": "absences",
+          "importance": 0.035765,
+          "relative_pct": 1.43
+        }
+      ],
+      "grouped_features": [
+        {
+          "base_feature": "G1",
+          "cumulative_importance": 0.884451,
+          "importance_pct": 38.24
+        },
+        {
+          "base_feature": "G2",
+          "cumulative_importance": 0.85005,
+          "importance_pct": 36.75
+        },
+        {
+          "base_feature": "goout",
+          "cumulative_importance": 0.096746,
+          "importance_pct": 4.18
+        },
+        {
+          "base_feature": "failures",
+          "cumulative_importance": 0.096614,
+          "importance_pct": 4.18
+        },
+        {
+          "base_feature": "Medu",
+          "cumulative_importance": 0.096017,
+          "importance_pct": 4.15
+        },
+        {
+          "base_feature": "Walc",
+          "cumulative_importance": 0.095674,
+          "importance_pct": 4.14
+        },
+        {
+          "base_feature": "traveltime",
+          "cumulative_importance": 0.079664,
+          "importance_pct": 3.44
+        },
+        {
+          "base_feature": "paid",
+          "cumulative_importance": 0.040682,
+          "importance_pct": 1.76
+        },
+        {
+          "base_feature": "age",
+          "cumulative_importance": 0.037134,
+          "importance_pct": 1.61
+        },
+        {
+          "base_feature": "absences",
+          "cumulative_importance": 0.035765,
+          "importance_pct": 1.55
+        }
+      ]
+    },
+    "Support Vector Regression (SVR)": {
+      "method": "Permutation Importance (MAE Increase)",
+      "top_features": [
+        {
+          "rank": 1,
+          "feature": "G2",
+          "importance": 2.100472,
+          "relative_pct": 76.38
+        },
+        {
+          "rank": 2,
+          "feature": "G1",
+          "importance": 0.443188,
+          "relative_pct": 16.12
+        },
+        {
+          "rank": 3,
+          "feature": "failures",
+          "importance": 0.088345,
+          "relative_pct": 3.21
+        },
+        {
+          "rank": 4,
+          "feature": "traveltime",
+          "importance": 0.0695,
+          "relative_pct": 2.53
+        },
+        {
+          "rank": 5,
+          "feature": "Walc",
+          "importance": 0.015743,
+          "relative_pct": 0.57
+        },
+        {
+          "rank": 6,
+          "feature": "age",
+          "importance": 0.011296,
+          "relative_pct": 0.41
+        },
+        {
+          "rank": 7,
+          "feature": "reason",
+          "importance": 0.009684,
+          "relative_pct": 0.35
+        },
+        {
+          "rank": 8,
+          "feature": "Medu",
+          "importance": 0.00538,
+          "relative_pct": 0.2
+        },
+        {
+          "rank": 9,
+          "feature": "address",
+          "importance": 0.003754,
+          "relative_pct": 0.14
+        },
+        {
+          "rank": 10,
+          "feature": "paid",
+          "importance": 0.001734,
+          "relative_pct": 0.06
+        }
+      ],
+      "grouped_features": [
+        {
+          "base_feature": "G2",
+          "cumulative_importance": 2.100472,
+          "importance_pct": 76.41
+        },
+        {
+          "base_feature": "G1",
+          "cumulative_importance": 0.443188,
+          "importance_pct": 16.12
+        },
+        {
+          "base_feature": "failures",
+          "cumulative_importance": 0.088345,
+          "importance_pct": 3.21
+        },
+        {
+          "base_feature": "traveltime",
+          "cumulative_importance": 0.0695,
+          "importance_pct": 2.53
+        },
+        {
+          "base_feature": "Walc",
+          "cumulative_importance": 0.015743,
+          "importance_pct": 0.57
+        },
+        {
+          "base_feature": "age",
+          "cumulative_importance": 0.011296,
+          "importance_pct": 0.41
+        },
+        {
+          "base_feature": "reason",
+          "cumulative_importance": 0.009684,
+          "importance_pct": 0.35
+        },
+        {
+          "base_feature": "Medu",
+          "cumulative_importance": 0.00538,
+          "importance_pct": 0.2
+        },
+        {
+          "base_feature": "address",
+          "cumulative_importance": 0.003754,
+          "importance_pct": 0.14
+        },
+        {
+          "base_feature": "paid",
+          "cumulative_importance": 0.001734,
+          "importance_pct": 0.06
+        }
+      ]
+    },
+    "Gradient Boosting Regressor": {
+      "method": "Tree Impurity Reduction (Gini/MSE)",
+      "top_features": [
+        {
+          "rank": 1,
+          "feature": "G2",
+          "importance": 0.773221,
+          "relative_pct": 77.32
+        },
+        {
+          "rank": 2,
+          "feature": "absences",
+          "importance": 0.136524,
+          "relative_pct": 13.65
+        },
+        {
+          "rank": 3,
+          "feature": "G1",
+          "importance": 0.017245,
+          "relative_pct": 1.72
+        },
+        {
+          "rank": 4,
+          "feature": "reason_home",
+          "importance": 0.013794,
+          "relative_pct": 1.38
+        },
+        {
+          "rank": 5,
+          "feature": "age",
+          "importance": 0.010141,
+          "relative_pct": 1.01
+        },
+        {
+          "rank": 6,
+          "feature": "schoolsup_yes",
+          "importance": 0.005428,
+          "relative_pct": 0.54
+        },
+        {
+          "rank": 7,
+          "feature": "health",
+          "importance": 0.004574,
+          "relative_pct": 0.46
+        },
+        {
+          "rank": 8,
+          "feature": "famrel",
+          "importance": 0.003915,
+          "relative_pct": 0.39
+        },
+        {
+          "rank": 9,
+          "feature": "romantic_yes",
+          "importance": 0.0032,
+          "relative_pct": 0.32
+        },
+        {
+          "rank": 10,
+          "feature": "guardian_other",
+          "importance": 0.002953,
+          "relative_pct": 0.3
+        }
+      ],
+      "grouped_features": [
+        {
+          "base_feature": "G2",
+          "cumulative_importance": 0.773221,
+          "importance_pct": 79.63
+        },
+        {
+          "base_feature": "absences",
+          "cumulative_importance": 0.136524,
+          "importance_pct": 14.06
+        },
+        {
+          "base_feature": "G1",
+          "cumulative_importance": 0.017245,
+          "importance_pct": 1.78
+        },
+        {
+          "base_feature": "reason",
+          "cumulative_importance": 0.013794,
+          "importance_pct": 1.42
+        },
+        {
+          "base_feature": "age",
+          "cumulative_importance": 0.010141,
+          "importance_pct": 1.04
+        },
+        {
+          "base_feature": "schoolsup",
+          "cumulative_importance": 0.005428,
+          "importance_pct": 0.56
+        },
+        {
+          "base_feature": "health",
+          "cumulative_importance": 0.004574,
+          "importance_pct": 0.47
+        },
+        {
+          "base_feature": "famrel",
+          "cumulative_importance": 0.003915,
+          "importance_pct": 0.4
+        },
+        {
+          "base_feature": "romantic",
+          "cumulative_importance": 0.0032,
+          "importance_pct": 0.33
+        },
+        {
+          "base_feature": "guardian",
+          "cumulative_importance": 0.002953,
+          "importance_pct": 0.3
+        }
+      ]
+    }
+  }
+}
