@@ -10,6 +10,7 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import OneHotEncoder, StandardScaler, OrdinalEncoder
+from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
 
 from .config import (
@@ -97,6 +98,115 @@ def prepare_train_test_data(
     )
 
     return X_train, X_test, y_train, y_test
+
+
+def classify_generic_features(df: pd.DataFrame, feature_cols: List[str]) -> Dict[str, List[str]]:
+    """
+    Classifies arbitrary CSV feature columns into numeric, binary categorical,
+    and nominal multi-class categorical lists.
+    """
+    numeric_cols: List[str] = []
+    binary_cols: List[str] = []
+    nominal_cols: List[str] = []
+
+    for col in feature_cols:
+        series = df[col]
+        if pd.api.types.is_bool_dtype(series):
+            binary_cols.append(col)
+        elif pd.api.types.is_numeric_dtype(series):
+            numeric_cols.append(col)
+        else:
+            n_unique = series.dropna().nunique()
+            if n_unique <= 2:
+                binary_cols.append(col)
+            else:
+                nominal_cols.append(col)
+
+    return {
+        "numeric": numeric_cols,
+        "binary": binary_cols,
+        "nominal": nominal_cols,
+    }
+
+
+def build_generic_preprocessor(
+    numeric_cols: List[str],
+    binary_cols: List[str],
+    nominal_cols: List[str],
+    scale_numeric: bool = True,
+) -> ColumnTransformer:
+    """
+    Constructs a leak-free ColumnTransformer for any arbitrary CSV dataset.
+    Includes imputation inside the pipeline so missing values never crash training.
+    """
+    transformers = []
+
+    if numeric_cols:
+        num_steps = [("imputer", SimpleImputer(strategy="median"))]
+        if scale_numeric:
+            num_steps.append(("scaler", StandardScaler()))
+        transformers.append(("num", Pipeline(num_steps), numeric_cols))
+
+    if binary_cols:
+        bin_pipe = Pipeline([
+            ("imputer", SimpleImputer(strategy="most_frequent")),
+            ("encoder", OneHotEncoder(drop="if_binary", handle_unknown="ignore", sparse_output=False)),
+        ])
+        transformers.append(("bin", bin_pipe, binary_cols))
+
+    if nominal_cols:
+        nom_pipe = Pipeline([
+            ("imputer", SimpleImputer(strategy="most_frequent")),
+            ("encoder", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
+        ])
+        transformers.append(("nom", nom_pipe, nominal_cols))
+
+    return ColumnTransformer(transformers=transformers, remainder="drop")
+
+
+def prepare_generic_train_test_data(
+    df: pd.DataFrame,
+    target_col: str,
+    feature_cols: List[str],
+    test_size: float = 0.20,
+    random_state: int = 42,
+) -> Tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series, Dict[str, List[str]], int]:
+    """
+    Prepares reproducible train/test splits for any uploaded CSV dataset.
+    Drops rows where the target is missing/non-numeric and returns
+    (X_train, X_test, y_train, y_test, feature_groups, dropped_target_rows).
+    """
+    y_all = pd.to_numeric(df[target_col], errors="coerce")
+    valid_mask = y_all.notna() & np.isfinite(y_all)
+    dropped_rows = int((~valid_mask).sum())
+
+    clean_df = df.loc[valid_mask].copy()
+    y = y_all.loc[valid_mask].astype(float)
+
+    usable_features = [c for c in feature_cols if c in clean_df.columns and c != target_col]
+    # Drop completely empty columns to avoid imputer errors
+    usable_features = [c for c in usable_features if clean_df[c].notna().any()]
+
+    if len(clean_df) < 10:
+        raise ValueError(
+            f"Need at least 10 valid numeric rows in target '{target_col}' to train models (found {len(clean_df)})."
+        )
+    if not usable_features:
+        raise ValueError("Please select at least one valid feature column for training.")
+
+    groups = classify_generic_features(clean_df, usable_features)
+
+    # Normalize categorical/bool columns to strings so mixed object types never break OneHotEncoder
+    X = clean_df[usable_features].copy()
+    for col in groups["binary"] + groups["nominal"]:
+        X[col] = X[col].where(X[col].notna(), np.nan).apply(
+            lambda v: str(v) if pd.notna(v) else np.nan
+        )
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=test_size, random_state=random_state
+    )
+    return X_train, X_test, y_train, y_test, groups, dropped_rows
 
 def get_encoded_feature_names(preprocessor: ColumnTransformer, sample_df: pd.DataFrame) -> List[str]:
     """

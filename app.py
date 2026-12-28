@@ -50,9 +50,12 @@ from src.data_loader import (
 from src.preprocessing import (
     detect_outliers_iqr,
     prepare_train_test_data,
+    prepare_generic_train_test_data,
+    classify_generic_features,
 )
 from src.models import (
     train_and_evaluate_experiment,
+    train_and_evaluate_generic,
     get_comparison_dataframe,
 )
 from src.feature_importance import (
@@ -115,6 +118,22 @@ def get_cached_experiment_a(_df: pd.DataFrame, dataset_id: str):
 def get_cached_experiment_b(_df: pd.DataFrame, dataset_id: str):
     return train_and_evaluate_experiment(_df, experiment="B", test_size=0.20, random_state=42)
 
+@st.cache_resource(show_spinner="Training 6 ML models on your uploaded dataset...")
+def get_cached_custom_experiment(
+    _df: pd.DataFrame,
+    dataset_id: str,
+    target_col: str,
+    feature_cols: tuple,
+    test_size: float,
+):
+    return train_and_evaluate_generic(
+        _df,
+        target_col=target_col,
+        feature_cols=list(feature_cols),
+        test_size=test_size,
+        random_state=42,
+    )
+
 # -----------------------------------------------------------------------------
 # Sidebar Navigation & CSV Upload
 # -----------------------------------------------------------------------------
@@ -129,7 +148,7 @@ uploaded_file = st.sidebar.file_uploader(
     "Upload CSV dataset",
     type=["csv"],
     key="custom_csv_uploader",
-    help="Upload any CSV file (auto-detects ',' or ';' delimiter). Use the 33-column student-mat.csv schema for full ML training & prediction, or any CSV for exploration, EDA, and outlier analysis."
+    help="Upload ANY CSV file (auto-detects ',' or ';' delimiter). All 8 features—EDA, preprocessing, 6 ML models, feature importance, prediction simulator, and diagnostics—work automatically."
 )
 
 # Resolve active dataset (uploaded CSV or built-in UCI student-mat.csv)
@@ -152,15 +171,41 @@ except Exception as e:
     dataset_id = "default_student_mat"
 
 is_student_compatible = is_student_schema_compatible(df)
-missing_student_cols = get_missing_student_columns(df) if not is_student_compatible else []
 overview_stats = get_dataset_overview(df) if is_student_compatible else None
 generic_stats = get_generic_overview(df)
 
+custom_target_col = None
+custom_feature_cols = []
+custom_test_size = 0.20
+
 if is_custom_upload:
     if is_student_compatible:
-        st.sidebar.success(f"Loaded `{active_filename}` (compatible student schema)")
+        st.sidebar.success(f"Loaded `{active_filename}` (student schema)")
     else:
-        st.sidebar.info(f"Loaded `{active_filename}` (custom CSV mode)")
+        st.sidebar.success(f"Loaded `{active_filename}` (all 8 features enabled)")
+        num_choices = generic_stats["numeric_col_names"]
+        if num_choices:
+            custom_target_col = st.sidebar.selectbox(
+                "Target column to predict (numeric)",
+                options=num_choices,
+                index=len(num_choices) - 1,
+                key=f"target_{dataset_id}",
+            )
+            candidate_features = [c for c in df.columns if c != custom_target_col]
+            excluded_cols = st.sidebar.multiselect(
+                "Exclude columns (e.g. IDs/names)",
+                options=candidate_features,
+                default=[],
+                key=f"exclude_{dataset_id}_{custom_target_col}",
+            )
+            custom_feature_cols = [c for c in candidate_features if c not in excluded_cols]
+            custom_test_size = st.sidebar.slider(
+                "Test split (%)",
+                min_value=10, max_value=40, value=20, step=5,
+                key=f"split_{dataset_id}",
+            ) / 100.0
+        else:
+            st.sidebar.warning("No numeric target column found for regression training.")
 
 navigation_selection = st.sidebar.radio(
     "Navigation Menu",
@@ -192,25 +237,26 @@ else:
     st.sidebar.markdown(
         f"""
         **Active Dataset:** `{active_filename}`
-        - Mode: **Custom CSV Explorer**
         - Rows: **{len(df)}** | Columns: **{len(df.columns)}**
         - Delimiter: {sep_label}
+        - Target: **{custom_target_col or 'None'}**
         """
     )
 
-def render_schema_required_notice(section_title: str):
-    st.warning(
-        f"**{section_title}** requires the 33-column `student-mat.csv` schema (including `G3`). "
-        f"The uploaded file `{active_filename}` is missing **{len(missing_student_cols)}** expected column(s).",
-        title="Custom CSV uploaded — student ML schema required"
-    )
-    with st.expander("View missing expected columns"):
-        st.write(", ".join(f"`{c}`" for c in missing_student_cols))
-    st.info(
-        "You can still explore, filter, chart, check missing values, and inspect IQR outliers for this CSV in "
-        "**1. Dashboard Overview**, **2. Dataset Explorer**, **3. EDA**, and **4. Data Preprocessing Pipeline**. "
-        "Remove the uploaded file in the sidebar (`×`) to return to the built-in `student-mat.csv` dataset."
-    )
+def load_custom_experiment_or_stop():
+    if not custom_target_col:
+        st.warning("This CSV has no numeric column to use as a regression target.", title="No numeric target found")
+        st.stop()
+    if not custom_feature_cols:
+        st.warning("Please select at least one feature column (uncheck excluded columns in the sidebar).", title="No feature columns selected")
+        st.stop()
+    try:
+        return get_cached_custom_experiment(
+            df, dataset_id, custom_target_col, tuple(custom_feature_cols), custom_test_size
+        )
+    except Exception as e:
+        st.error(f"Could not train models on `{active_filename}`: {e}")
+        st.stop()
 
 # -----------------------------------------------------------------------------
 # Section 1: Dashboard Overview
@@ -219,25 +265,35 @@ if navigation_selection.startswith("1."):
     st.title("🎓 Student Academic Performance Prediction Using Machine Learning")
     if not is_student_compatible:
         st.info(
-            f"Viewing custom uploaded CSV **`{active_filename}`** "
+            f"All **8 dashboard sections** are active for your uploaded CSV **`{active_filename}`** "
             f"({generic_stats['total_rows']} rows × {generic_stats['total_columns']} columns). "
-            "Overview, Dataset Explorer, custom EDA, and Preprocessing/IQR analysis are active. "
-            "Remove the uploaded file in the sidebar (`×`) to return to `student-mat.csv`.",
-            title="Custom CSV mode active"
+            f"Current ML target column: **`{custom_target_col or 'None'}`** (change it in the sidebar).",
+            title="Custom dataset loaded"
         )
         g1, g2, g3, g4, g5, g6 = st.columns(6)
         g1.metric("Total Rows", f"{generic_stats['total_rows']:,}")
         g2.metric("Total Columns", generic_stats["total_columns"])
         g3.metric("Missing Values", generic_stats["missing_values"])
-        g4.metric("Duplicates", generic_stats["duplicate_records"])
-        g5.metric("Numeric Cols", generic_stats["numeric_columns"])
-        g6.metric("Categorical Cols", generic_stats["categorical_columns"])
+        if custom_target_col:
+            t_s = pd.to_numeric(df[custom_target_col], errors="coerce").dropna()
+            g4.metric(f"Avg {custom_target_col}", f"{t_s.mean():.2f}" if len(t_s) else "N/A")
+            g5.metric(f"Max {custom_target_col}", f"{t_s.max():.2f}" if len(t_s) else "N/A")
+            g6.metric(f"Min {custom_target_col}", f"{t_s.min():.2f}" if len(t_s) else "N/A")
+        else:
+            g4.metric("Duplicates", generic_stats["duplicate_records"])
+            g5.metric("Numeric Cols", generic_stats["numeric_columns"])
+            g6.metric("Categorical Cols", generic_stats["categorical_columns"])
         st.divider()
         st.subheader("📋 Quick Preview (First 10 Rows)")
         st.dataframe(df.head(10), width="stretch")
         if generic_stats["numeric_col_names"]:
-            sel_col = st.selectbox("Preview distribution of a numeric column", generic_stats["numeric_col_names"])
+            default_idx = generic_stats["numeric_col_names"].index(custom_target_col) if custom_target_col in generic_stats["numeric_col_names"] else 0
+            sel_col = st.selectbox("Preview distribution of a numeric column", generic_stats["numeric_col_names"], index=default_idx)
+            s_vals = pd.to_numeric(df[sel_col], errors="coerce").dropna()
             fig_q = px.histogram(df, x=sel_col, title=f"Distribution of {sel_col}", color_discrete_sequence=["#2563EB"])
+            if len(s_vals):
+                fig_q.add_vline(x=float(s_vals.mean()), line_dash="dot", line_color="#10B981", annotation_text=f"Mean: {s_vals.mean():.2f}")
+                fig_q.add_vline(x=float(s_vals.median()), line_dash="dashdot", line_color="#F59E0B", annotation_text=f"Median: {s_vals.median():.2f}")
             fig_q.update_layout(template="plotly_white")
             st.plotly_chart(fig_q, width="stretch")
     else:
@@ -739,9 +795,42 @@ elif navigation_selection.startswith("4."):
     st.title("⚙️ Data Preprocessing Pipeline")
     if not is_student_compatible:
         st.info(
-            f"Showing automated data-quality & outlier profiling for custom CSV **`{active_filename}`**.",
-            title="Custom CSV preprocessing mode"
+            f"Showing automated leak-free preprocessing pipeline for **`{active_filename}`** "
+            f"(target: **`{custom_target_col or 'None'}`**).",
+            title="Custom dataset preprocessing"
         )
+        st.markdown("### 📋 Preprocessing Architecture")
+        st.markdown(
+            f"""
+            ```mermaid
+            flowchart LR
+                Raw[Raw CSV: {active_filename}] --> Split[Train/Test Split: {int((1-custom_test_size)*100)}/{int(custom_test_size*100)}]
+                Split --> Train[X_train & y_train]
+                Split --> Test[X_test & y_test]
+                Train --> Fit[Fit Imputers + Encoders + Scaler ONLY on X_train]
+                Fit --> TransTrain[Transform X_train]
+                Fit --> TransTest[Transform X_test without refitting]
+                TransTrain --> Models[Train 6 ML Regressors]
+                TransTest --> Eval[Evaluate MAE, RMSE & R²]
+            ```
+            """
+        )
+        if custom_feature_cols:
+            fg = classify_generic_features(df, custom_feature_cols)
+            pc1, pc2, pc3 = st.columns(3)
+            with pc1:
+                st.markdown(f"#### 🔢 Numerical ({len(fg['numeric'])})")
+                st.write(", ".join(f"`{c}`" for c in fg["numeric"]) or "*None*")
+                st.caption("Median imputation + StandardScaler (fitted on train only).")
+            with pc2:
+                st.markdown(f"#### 🔲 Binary ({len(fg['binary'])})")
+                st.write(", ".join(f"`{c}`" for c in fg["binary"]) or "*None*")
+                st.caption("Most-frequent imputation + OneHotEncoder(drop='if_binary').")
+            with pc3:
+                st.markdown(f"#### 🏷️ Categorical ({len(fg['nominal'])})")
+                st.write(", ".join(f"`{c}`" for c in fg["nominal"]) or "*None*")
+                st.caption("Most-frequent imputation + OneHotEncoder(handle_unknown='ignore').")
+
         m_df = pd.DataFrame({
             "Column": df.columns,
             "Data Type": [str(t) for t in df.dtypes],
@@ -880,7 +969,33 @@ elif navigation_selection.startswith("4."):
 elif navigation_selection.startswith("5."):
     st.title("🤖 Model Training & Comparison")
     if not is_student_compatible:
-        render_schema_required_notice("Model Training & Comparison")
+        exp_data = load_custom_experiment_or_stop()
+        df_comparison = get_comparison_dataframe(exp_data)
+        st.markdown(
+            f"Trained all **6 regression algorithms** + Mean Baseline on **`{active_filename}`** "
+            f"(target: **`{exp_data['target_col']}`**, **{len(exp_data['feature_cols'])}** features, "
+            f"**{exp_data['X_train_shape'][0]}** train / **{exp_data['X_test_shape'][0]}** test rows, "
+            f"**{exp_data['cv_folds']}-fold CV**)."
+        )
+        if exp_data["dropped_target_rows"] > 0:
+            st.caption(f"Note: Dropped {exp_data['dropped_target_rows']} row(s) with missing or non-numeric `{exp_data['target_col']}` values.")
+
+        st.markdown("### 📊 Performance Comparison Table")
+        st.dataframe(df_comparison, width="stretch")
+
+        st.markdown("### 📈 Visual Comparison: MAE, RMSE, and R²")
+        st.plotly_chart(plot_model_comparison_metrics(df_comparison), width="stretch")
+
+        best_row = df_comparison.iloc[0]
+        st.success(
+            f"**Best model on `{active_filename}`:** `{best_row['Model']}` "
+            f"(MAE = {best_row['MAE (Test)']:.3f}, RMSE = {best_row['RMSE (Test)']:.3f}, R² = {best_row['R² Score (Test)']:.3f})"
+        )
+        st.divider()
+        m1, m2, m3 = st.columns(3)
+        m1.markdown("#### 1. MAE (Mean Absolute Error)\nAverage absolute error in target units. **Lower is better.**")
+        m2.markdown("#### 2. RMSE (Root Mean Squared Error)\nPenalizes larger mistakes more heavily. **Lower is better.**")
+        m3.markdown("#### 3. R² Score\nVariance explained vs predicting the mean. **Higher is better (1.0 is perfect).**")
         st.stop()
     st.markdown(
         """
@@ -977,7 +1092,45 @@ elif navigation_selection.startswith("5."):
 elif navigation_selection.startswith("6."):
     st.title("🌟 Feature Importance Analysis")
     if not is_student_compatible:
-        render_schema_required_notice("Feature Importance Analysis")
+        exp_data = load_custom_experiment_or_stop()
+        st.markdown(
+            f"Top predictive features for **`{active_filename}`** (target: **`{exp_data['target_col']}`**), "
+            "evaluated on the held-out test split."
+        )
+        st.markdown(
+            """
+            <div class="academic-note">
+                <strong>⚠️ Predictive Importance ≠ Causation</strong><br>
+                High importance means the model relied on that feature to reduce prediction error—not that changing it directly causes the target to change.
+            </div>
+            """, unsafe_allow_html=True
+        )
+        fi_model = st.selectbox(
+            "Select Model:",
+            [
+                "Random Forest Regressor",
+                "Gradient Boosting Regressor",
+                "Decision Tree Regressor",
+                "Linear Regression",
+                "Support Vector Regression (SVR)",
+                "K-Nearest Neighbors",
+            ],
+            key=f"fi_model_{dataset_id}",
+        )
+        pipeline = exp_data["fitted_pipelines"][fi_model]
+        _, X_sample, _, y_sample, _, _ = prepare_generic_train_test_data(
+            df,
+            target_col=exp_data["target_col"],
+            feature_cols=exp_data["feature_cols"],
+            test_size=custom_test_size,
+            random_state=42,
+        )
+        df_imp = compute_feature_importance(pipeline, fi_model, X_sample, y_sample, top_k=10)
+        st.subheader(f"Top 10 Important Features for {fi_model}")
+        st.plotly_chart(plot_feature_importance_bars(df_imp, f"({fi_model})"), width="stretch")
+        st.dataframe(df_imp[["Rank", "Feature", "Relative Importance (%)", "Method"]], width="stretch")
+        st.subheader("🔍 Grouped Feature Importance (Original Columns)")
+        st.dataframe(group_encoded_features(df_imp).head(10), width="stretch")
         st.stop()
     st.markdown(
         """
@@ -1051,9 +1204,76 @@ elif navigation_selection.startswith("6."):
 # Section 7: Student Grade Prediction Simulator
 # -------------------------------------------------------------
 elif navigation_selection.startswith("7."):
-    st.title("🎯 Student Grade Prediction Simulator")
+    st.title("🎯 Prediction Simulator" if not is_student_compatible else "🎯 Student Grade Prediction Simulator")
     if not is_student_compatible:
-        render_schema_required_notice("Student Grade Prediction Simulator")
+        exp_data = load_custom_experiment_or_stop()
+        target_name = exp_data["target_col"]
+        fg = exp_data["feature_groups"]
+        model_list = [
+            "Gradient Boosting Regressor",
+            "Random Forest Regressor",
+            "Linear Regression",
+            "Decision Tree Regressor",
+            "Support Vector Regression (SVR)",
+            "K-Nearest Neighbors",
+        ]
+        chosen_model_name = st.selectbox("Choose Machine Learning Algorithm:", model_list, key=f"pred_model_{dataset_id}")
+        fitted_pipe = exp_data["fitted_pipelines"][chosen_model_name]
+        model_mae = exp_data["results"][chosen_model_name]["MAE"]
+        t_min, t_max = exp_data["target_min"], exp_data["target_max"]
+
+        st.markdown(f"Enter feature values matching **`{active_filename}`** to predict **`{target_name}`**.")
+        with st.form("custom_prediction_form"):
+            input_values = {}
+            feat_cols = exp_data["feature_cols"]
+            cols_per_row = 3
+            for i in range(0, len(feat_cols), cols_per_row):
+                row_cols = st.columns(cols_per_row)
+                for col_widget, fname in zip(row_cols, feat_cols[i:i + cols_per_row]):
+                    with col_widget:
+                        if fname in fg["numeric"]:
+                            s_num = pd.to_numeric(df[fname], errors="coerce").dropna()
+                            med_val = float(s_num.median()) if len(s_num) else 0.0
+                            input_values[fname] = st.number_input(
+                                fname,
+                                value=round(med_val, 3),
+                                key=f"inp_{dataset_id}_{fname}",
+                            )
+                        else:
+                            opts = sorted(df[fname].dropna().astype(str).unique().tolist())
+                            if not opts:
+                                opts = [""]
+                            input_values[fname] = st.selectbox(
+                                fname,
+                                options=opts,
+                                key=f"inp_{dataset_id}_{fname}",
+                            )
+            submitted = st.form_submit_button(f"🚀 Predict {target_name}", width="stretch")
+
+        if submitted:
+            input_df = pd.DataFrame([input_values], columns=exp_data["feature_cols"])
+            pred_val = float(fitted_pipe.predict(input_df)[0])
+            st.markdown(
+                f"""
+                <div class="pred-card">
+                    <h3 style="color: #93C5FD; margin-top: 0;">Predicted {target_name}</h3>
+                    <div style="font-size: 3rem; font-weight: 800; color: #FFFFFF;">
+                        {pred_val:,.3f}
+                    </div>
+                    <div style="font-size: 0.9rem; color: #CBD5E1; margin-top: 8px;">
+                        Dataset range observed: <strong>{t_min:,.2f} – {t_max:,.2f}</strong>
+                    </div>
+                    <div style="font-size: 0.85rem; color: #94A3B8; margin-top: 10px;">
+                        Algorithm: <strong>{chosen_model_name}</strong> |
+                        Expected Error Margin (Test MAE): <strong>±{model_mae:,.3f}</strong>
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            if pred_val < t_min or pred_val > t_max:
+                st.warning(f"Note: The predicted value ({pred_val:,.3f}) lies outside the observed `{target_name}` range ({t_min:,.2f}–{t_max:,.2f}).")
+            st.caption("Disclaimer: Predictions are statistical estimates based on historical patterns and are not guaranteed results.")
         st.stop()
     st.markdown(
         """
@@ -1288,7 +1508,49 @@ elif navigation_selection.startswith("7."):
 elif navigation_selection.startswith("8."):
     st.title("📉 Actual vs Predicted Diagnostics")
     if not is_student_compatible:
-        render_schema_required_notice("Actual vs Predicted Diagnostics")
+        exp_data = load_custom_experiment_or_stop()
+        target_name = exp_data["target_col"]
+        model_options = [
+            "Gradient Boosting Regressor",
+            "Random Forest Regressor",
+            "Linear Regression",
+            "Decision Tree Regressor",
+            "Support Vector Regression (SVR)",
+            "K-Nearest Neighbors",
+        ]
+        diag_model = st.selectbox("Choose Model for Residual Analysis:", model_options, key=f"diag_model_{dataset_id}")
+        m_info = exp_data["results"][diag_model]
+        y_test = exp_data["y_test"]
+        y_test_pred = m_info["y_test_pred"]
+        residuals = m_info["residuals"]
+
+        st.markdown(f"### Performance Summary: {diag_model} (`{active_filename}` → `{target_name}`)")
+        d1, d2, d3, d4 = st.columns(4)
+        d1.metric("MAE (Test Error)", f"{m_info['MAE']:.3f}")
+        d2.metric("RMSE (Test)", f"{m_info['RMSE']:.3f}")
+        d3.metric("R² Score", f"{m_info['R2']:.3f}")
+        d4.metric(f"{exp_data['cv_folds']}-Fold CV MAE", f"{m_info['CV_MAE']:.3f}")
+
+        st.divider()
+        st.subheader("1. Actual vs Predicted Scatter Plot")
+        st.plotly_chart(
+            plot_actual_vs_predicted(y_test, y_test_pred, diag_model, target_label=target_name, fixed_range=None),
+            width="stretch",
+        )
+        dc1, dc2 = st.columns(2)
+        with dc1:
+            st.subheader("2. Residual Error Distribution")
+            st.plotly_chart(
+                plot_residuals_distribution(residuals, diag_model, target_label=target_name),
+                width="stretch",
+            )
+        with dc2:
+            st.subheader("3. Residuals vs Predicted Values")
+            st.plotly_chart(
+                plot_residuals_vs_predicted(y_test_pred, residuals, diag_model, target_label=target_name),
+                width="stretch",
+            )
+        st.caption("Points close to the dashed y = x line and residuals centered symmetrically around 0 indicate accurate, unbiased predictions.")
         st.stop()
     st.markdown(
         """

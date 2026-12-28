@@ -298,23 +298,32 @@ def plot_school_performance(df: pd.DataFrame) -> go.Figure:
 # -------------------------------------------------------------
 
 def plot_model_comparison_metrics(df_comparison: pd.DataFrame) -> go.Figure:
-    """Bar chart comparing MAE, RMSE, and R2 across all models."""
+    """Bar chart comparing MAE, RMSE, and R2 across all models with crisp alignment."""
+    models = df_comparison["Model"].tolist()
+    # Display best model (first row, lowest RMSE) at the top of the horizontal bars
+    ordered_models = list(reversed(models))
+
     fig = make_subplots(
         rows=1, cols=3,
-        subplot_titles=("Mean Absolute Error (MAE - Lower is Better)",
-                        "Root Mean Squared Error (RMSE - Lower is Better)",
-                        "R² Score (Higher is Better)"),
-        shared_yaxes=True
+        subplot_titles=(
+            "<b>Mean Absolute Error (MAE)</b><br><sub>Lower is better</sub>",
+            "<b>Root Mean Squared Error (RMSE)</b><br><sub>Lower is better</sub>",
+            "<b>R² Score</b><br><sub>Higher is better</sub>",
+        ),
+        shared_yaxes=True,
+        horizontal_spacing=0.07,
     )
 
-    models = df_comparison["Model"]
+    def _fmt_bar(v: float) -> str:
+        return f"{v:,.0f}" if abs(v) >= 1000 else f"{v:.2f}"
 
     # MAE
     fig.add_trace(
         go.Bar(
             y=models, x=df_comparison["MAE (Test)"],
             orientation="h", name="MAE", marker_color="#3B82F6",
-            text=df_comparison["MAE (Test)"].round(2), textposition="auto"
+            text=df_comparison["MAE (Test)"].apply(_fmt_bar),
+            textposition="outside", cliponaxis=False,
         ),
         row=1, col=1
     )
@@ -324,26 +333,56 @@ def plot_model_comparison_metrics(df_comparison: pd.DataFrame) -> go.Figure:
         go.Bar(
             y=models, x=df_comparison["RMSE (Test)"],
             orientation="h", name="RMSE", marker_color="#E11D48",
-            text=df_comparison["RMSE (Test)"].round(2), textposition="auto"
+            text=df_comparison["RMSE (Test)"].apply(_fmt_bar),
+            textposition="outside", cliponaxis=False,
         ),
         row=1, col=2
     )
 
-    # R2
+    # R²
     fig.add_trace(
         go.Bar(
             y=models, x=df_comparison["R² Score (Test)"],
             orientation="h", name="R²", marker_color="#10B981",
-            text=df_comparison["R² Score (Test)"].round(2), textposition="auto"
+            text=df_comparison["R² Score (Test)"].apply(lambda v: f"{v:.2f}"),
+            textposition="outside", cliponaxis=False,
         ),
         row=1, col=3
     )
 
+    # Pad each x-axis range so outside bar labels never collide with subplot borders
+    mae_max = max(float(df_comparison["MAE (Test)"].max()), 1e-6)
+    rmse_max = max(float(df_comparison["RMSE (Test)"].max()), 1e-6)
+    r2_min = min(float(df_comparison["R² Score (Test)"].min()), 0.0)
+    r2_max = max(float(df_comparison["R² Score (Test)"].max()), 0.1)
+    r2_span = max(r2_max - r2_min, 0.2)
+
+    fig.update_xaxes(range=[0, mae_max * 1.28], automargin=True, row=1, col=1)
+    fig.update_xaxes(range=[0, rmse_max * 1.28], automargin=True, row=1, col=2)
+    fig.update_xaxes(
+        range=[r2_min - (r2_span * 0.22 if r2_min < 0 else 0.0), r2_max + r2_span * 0.28],
+        zeroline=True, zerolinecolor="#94A3B8", zerolinewidth=1.2,
+        automargin=True, row=1, col=3
+    )
+    fig.update_yaxes(
+        categoryorder="array", categoryarray=ordered_models,
+        automargin=True, row=1, col=1
+    )
+
+    # Center and vertically align all three subplot titles on the exact same baseline
+    fig.update_annotations(
+        font=dict(size=13, color="#0F172A"),
+        align="center",
+        xanchor="center",
+        yanchor="bottom",
+        yshift=14,
+    )
+
     fig.update_layout(
         template="plotly_white",
-        height=450,
+        height=470,
         showlegend=False,
-        margin=dict(l=150, r=40, t=60, b=40)
+        margin=dict(l=20, r=30, t=92, b=44),
     )
     return fig
 
@@ -368,39 +407,62 @@ def plot_feature_importance_bars(df_imp: pd.DataFrame, title_suffix: str = "") -
     )
     return fig
 
-def plot_actual_vs_predicted(y_actual: List[float], y_pred: List[float], model_name: str) -> go.Figure:
-    """Scatter plot of Actual vs Predicted grades with 45-degree identity line."""
+def plot_actual_vs_predicted(
+    y_actual: List[float],
+    y_pred: List[float],
+    model_name: str,
+    target_label: str = "Final Grade (G3)",
+    fixed_range: Optional[tuple] = (-1, 21),
+) -> go.Figure:
+    """Scatter plot of Actual vs Predicted values with 45-degree identity line."""
     df_plot = pd.DataFrame({"Actual": y_actual, "Predicted": y_pred})
 
     fig = px.scatter(
         df_plot, x="Actual", y="Predicted",
-        title=f"Actual vs Predicted Mathematics Grades: {model_name}",
-        labels={"Actual": "Actual Final Grade (G3)", "Predicted": "Predicted Final Grade (G3)"},
+        title=f"Actual vs Predicted ({target_label}): {model_name}",
+        labels={"Actual": f"Actual {target_label}", "Predicted": f"Predicted {target_label}"},
         opacity=0.8
     )
     _add_ols_trendline(fig, y_actual, y_pred, color="#2563EB", name="OLS Fit")
 
+    all_vals = list(y_actual) + list(y_pred)
+    lo = float(min(all_vals)) if all_vals else 0.0
+    hi = float(max(all_vals)) if all_vals else 1.0
+    span = max(hi - lo, 1e-6)
+    line_lo = 0.0 if fixed_range is not None else lo - span * 0.02
+    line_hi = 20.0 if fixed_range is not None else hi + span * 0.02
+
     # Ideal 45-degree line y = x
     fig.add_shape(
-        type="line", x0=0, y0=0, x1=20, y1=20,
+        type="line", x0=line_lo, y0=line_lo, x1=line_hi, y1=line_hi,
         line=dict(color="#E11D48", dash="dash", width=2),
         name="Perfect Prediction Line (y=x)"
     )
 
+    if fixed_range is not None:
+        axis_cfg = dict(range=list(fixed_range), dtick=2)
+    else:
+        pad = span * 0.08
+        axis_cfg = dict(range=[lo - pad, hi + pad])
+
     fig.update_layout(
         template="plotly_white",
-        xaxis=dict(range=[-1, 21], dtick=2),
-        yaxis=dict(range=[-1, 21], dtick=2),
+        xaxis=axis_cfg,
+        yaxis=axis_cfg,
         margin=dict(l=40, r=40, t=60, b=40)
     )
     return fig
 
-def plot_residuals_distribution(residuals: List[float], model_name: str) -> go.Figure:
+def plot_residuals_distribution(
+    residuals: List[float],
+    model_name: str,
+    target_label: str = "G3",
+) -> go.Figure:
     """Histogram of prediction residuals with zero line."""
     fig = px.histogram(
         x=residuals, nbins=20,
         title=f"Residual Error Distribution (Actual - Predicted): {model_name}",
-        labels={"x": "Residual Error (G3 Actual - G3 Predicted)"},
+        labels={"x": f"Residual Error ({target_label} Actual - {target_label} Predicted)"},
         color_discrete_sequence=["#6366F1"],
         opacity=0.85
     )
@@ -414,14 +476,19 @@ def plot_residuals_distribution(residuals: List[float], model_name: str) -> go.F
     )
     return fig
 
-def plot_residuals_vs_predicted(y_pred: List[float], residuals: List[float], model_name: str) -> go.Figure:
+def plot_residuals_vs_predicted(
+    y_pred: List[float],
+    residuals: List[float],
+    model_name: str,
+    target_label: str = "G3",
+) -> go.Figure:
     """Residuals vs Predicted plot to diagnose heteroscedasticity."""
     df_plot = pd.DataFrame({"Predicted": y_pred, "Residuals": residuals})
 
     fig = px.scatter(
         df_plot, x="Predicted", y="Residuals",
         title=f"Residuals vs Predicted Values: {model_name}",
-        labels={"Predicted": "Fitted / Predicted Grade", "Residuals": "Residual (Actual - Predicted)"},
+        labels={"Predicted": f"Predicted {target_label}", "Residuals": "Residual (Actual - Predicted)"},
         color_discrete_sequence=["#0D9488"],
         opacity=0.8
     )
